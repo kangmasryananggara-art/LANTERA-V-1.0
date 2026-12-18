@@ -94,7 +94,7 @@ service cloud.firestore {
     }
 
     function isValidServiceCode(code) {
-      return code in ['F.07', 'F.08', 'F.09', 'F.11', 'F.13', 'F.19', 'F.20', 'F.22', 'F.23', 'F.24', 'F.27', 'F.28', 'F.38'];
+      return code in ['F.07', 'F.09', 'F.11', 'F.13', 'F.19', 'F.20', 'F.22', 'F.23', 'F.24', 'F.27', 'F.28', 'F.38'];
     }
 
     function isValidStatus(status) {
@@ -102,7 +102,11 @@ service cloud.firestore {
     }
 
     function isValidSlotId(slot) {
-      return slot in ['pengantar_rtrw', 'ktp', 'kk', 'kegiatan_usaha', 'surat_rs', 'pendukung_1', 'pendukung_2'];
+      return slot in [
+        'ktp', 'ktp_alm', 'ktp_pimpinan', 'kk', 'bukti_desil',
+        'sk_pendirian', 'akta_cerai', 'kia', 'bukti_penghasilan',
+        'kegiatan_usaha', 'pengantar_rtrw', 'surat_rs', 'pendukung_1', 'pendukung_2'
+      ];
     }
 
     // --- Validation Blueprints ---

@@ -61,7 +61,7 @@ data class LiveChatUiState(
         ChatMessage(
             id = "greeting",
             isUser = false,
-            text = "Halo! Saya **Tera**, asisten virtual LANTERA MEKARSARI. Tanyakan seputar 13 layanan surat, syarat berkas, jam pelayanan, atau cara pakai aplikasi.\n\nButuh bantuan khusus atau cek berkas? Ketuk **Admin WA** kapan saja.",
+            text = "Halo! Saya **Tera**, asisten virtual LANTERA MEKARSARI. Tanyakan seputar ${AppConstants.SERVICES.size} layanan surat, syarat berkas, jam pelayanan, atau cara pakai aplikasi.\n\nButuh bantuan khusus atau cek berkas? Ketuk **Admin WA** kapan saja.",
             suggestAdmin = false,
         )
     ),
@@ -75,8 +75,12 @@ class LiveChatViewModel : ViewModel() {
 
     private val systemPrompt: Content by lazy {
         val servicesSummary = AppConstants.SERVICES.joinToString("\n") { svc ->
-            val req = svc.requiredAttachments.joinToString(", ") { it.label }
-            val opt = svc.optionalAttachments.joinToString(", ") { it.label }
+            val req = svc.requiredAttachments.joinToString(", ") {
+                AppConstants.attachmentDisplay(svc.code, it).first
+            }
+            val opt = svc.optionalAttachments.joinToString(", ") {
+                AppConstants.attachmentDisplay(svc.code, it).first
+            }
             "- ${svc.code} ${svc.title} | Wajib: $req | Opsional: $opt"
         }
         val wilayahSummary = AppConstants.RW_BY_LINGKUNGAN.entries.joinToString("\n") { (ling, rws) ->
@@ -93,7 +97,7 @@ class LiveChatViewModel : ViewModel() {
                 ATURAN:
                 1. Jawab bahasa Indonesia yang ramah, ringkas, langsung ke inti (maks. 3–4 kalimat atau poin singkat bila menjelaskan syarat).
                 2. Gunakan HANYA fakta di bawah. Jangan mengarang biaya, aturan, sanksi, atau jadwal selesai.
-                3. Jangan pernah menjanjikan "1 hari kerja" atau "1–2 hari kerja". Jika ditanya lama proses: menyesuaikan kelengkapan berkas, antrean, dan verifikasi petugas; pantau di menu **Lacak Berkas**.
+                3. Jangan pernah menjanjikan "1 hari kerja" atau "1–2 hari kerja". Jika ditanya lama proses: menyesuaikan kelengkapan berkas, antrean, dan verifikasi Ketua RT, Ketua RW, serta Admin; pantau di menu **Lacak Berkas**.
                 4. Kamu tidak punya akses ke data pribadi atau status berkas warga.
                 5. Akhiri dengan penanda persis [HUBUNGI_ADMIN] di baris terakhir (tanpa teks setelahnya) HANYA jika: di luar data di bawah; cek status/nomor surat/revisi/penolakan/percepatan; aduan/komplain; biaya/tarif; pengecualian syarat atau koreksi data terkirim; warga meminta admin/WhatsApp.
                 6. Jika pertanyaan terjawab tuntas dari data di bawah, JANGAN tulis [HUBUNGI_ADMIN]. Jangan tulis tautan WA mentah (tombol WA muncul otomatis).
@@ -102,10 +106,10 @@ class LiveChatViewModel : ViewModel() {
                 - ${AppConstants.DEFAULT_OFFICE_NAME}, ${AppConstants.DEFAULT_OFFICE_ADDRESS}
                 - Telp: ${AppConstants.DEFAULT_OFFICE_PHONE} | Email: ${AppConstants.DEFAULT_OFFICE_EMAIL} | Web: ${AppConstants.DEFAULT_OFFICE_WEBSITE}
                 - Jam: Sen–Kam 07.30–15.30 WIB, Jum'at 07.30–16.00 WIB. Sab/Min/libur nasional tutup.
-                - Alur: Masuk Akun Google → **Ajukan Layanan** → pilih surat → isi data & Lingkungan/RT/RW → unggah foto berkas (kamera/galeri) & cek preview → kirim → pantau di **Lacak Berkas** (Menunggu, Diproses, Disetujui, Selesai, Ditolak).
-                - Domisili: Penduduk (F.11), Perusahaan/Lembaga/Yayasan/Sekolah (F.13), Domisili Usaha (F.28).
+                - Alur: Masuk Akun Google → **Ajukan Layanan** → pilih surat → isi data & Lingkungan/RT/RW → unggah foto berkas (kamera/galeri) & cek preview → kirim → pantau di **Lacak Berkas** (Verifikasi RT, Verifikasi RW, Verifikasi Admin, Diproses, Disetujui, Selesai, Ditolak).
+                - Domisili: Domisili Tempat Tinggal (F.11), Domisili Lembaga/Yayasan/Perusahaan/Sekolah (F.13), Domisili Tempat Usaha (F.28).
 
-                13 LAYANAN SURAT:
+                ${AppConstants.SERVICES.size} LAYANAN SURAT:
                 $servicesSummary
 
                 WILAYAH:

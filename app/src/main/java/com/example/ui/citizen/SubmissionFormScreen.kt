@@ -44,6 +44,7 @@ import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.Gavel
@@ -96,6 +97,7 @@ import com.example.data.model.ServiceDefinition
 import com.example.data.model.UserProfile
 import com.example.data.repository.PendingAttachmentUpload
 import com.example.ui.components.AddressCascadeSection
+import com.example.ui.components.KtpAddressSection
 import com.example.ui.components.LanteraDatePickerField
 import com.example.ui.components.LanteraDropdown
 import com.example.ui.components.TtlSplitField
@@ -113,6 +115,7 @@ import java.util.UUID
 
 private data class LocalAttachment(
     val slot: AttachmentSlot,
+    val displayLabel: String,
     val base64: String,
     val sizeKb: Int,
     val preview: Bitmap?,
@@ -142,6 +145,7 @@ fun SubmissionFormScreen(
         onSuccess: (String) -> Unit,
     ) -> Unit,
     onGoToHistory: () -> Unit,
+    onBackHome: () -> Unit = onBack,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -153,6 +157,7 @@ fun SubmissionFormScreen(
     var domicileSubtype by rememberSaveable { mutableStateOf(initialDomicileSubtype) }
     var step by rememberSaveable { mutableIntStateOf(0) } // 0..3
     var showDiscardDialog by remember { mutableStateOf(false) }
+    var hasUserEdited by rememberSaveable { mutableStateOf(false) }
     var submittedTrackingCode by rememberSaveable { mutableStateOf<String?>(null) }
     var validationError by remember { mutableStateOf<String?>(null) }
     var previewingAttachment by remember { mutableStateOf<LocalAttachment?>(null) }
@@ -168,6 +173,12 @@ fun SubmissionFormScreen(
     var rw by rememberSaveable { mutableStateOf(userProfile?.rw.orEmpty()) }
     var rt by rememberSaveable { mutableStateOf(userProfile?.rt.orEmpty()) }
     var addressDetail by rememberSaveable { mutableStateOf(userProfile?.addressDetail.orEmpty()) }
+    var ktpDusun by rememberSaveable { mutableStateOf("") }
+    var ktpRt by rememberSaveable { mutableStateOf("") }
+    var ktpRw by rememberSaveable { mutableStateOf("") }
+    var ktpDesa by rememberSaveable { mutableStateOf("") }
+    var ktpKecamatan by rememberSaveable { mutableStateOf("") }
+    var ktpKabKota by rememberSaveable { mutableStateOf("") }
     var purpose by rememberSaveable { mutableStateOf("") }
     var statementAccepted by rememberSaveable { mutableStateOf(false) }
 
@@ -201,7 +212,28 @@ fun SubmissionFormScreen(
     fun f(key: String): String = formFields[key].orEmpty()
     fun setF(key: String, value: String) {
         formFields[key] = value
+        hasUserEdited = true
         persistFormFields()
+    }
+    fun syncKtpAddress(
+        dusun: String = ktpDusun,
+        rtVal: String = ktpRt,
+        rwVal: String = ktpRw,
+        desa: String = ktpDesa,
+        kec: String = ktpKecamatan,
+        kab: String = ktpKabKota,
+    ) {
+        setF(
+            "alamat_ktp",
+            AppConstants.formatKtpAddress(
+                dusun = dusun,
+                rt = rtVal,
+                rw = rwVal,
+                desaKelurahan = desa,
+                kecamatan = kec,
+                kabKota = kab,
+            ),
+        )
     }
 
     // One-time prefill if userProfile resolves asynchronously after first composition
@@ -265,7 +297,8 @@ fun SubmissionFormScreen(
                     val bytes = file.readBytes()
                     val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
                     val bmp = ImageUtils.decodeBase64ToBitmap(b64)
-                    LocalAttachment(slot, b64, (bytes.size / 1024).coerceAtLeast(1), bmp)
+                    val (resolvedLabel, _) = AppConstants.attachmentDisplay(currentService.code, slot)
+                    LocalAttachment(slot, resolvedLabel, b64, (bytes.size / 1024).coerceAtLeast(1), bmp)
                 }
             }
             restored.forEach { attachments[it.slot.slotId] = it }
@@ -293,13 +326,14 @@ fun SubmissionFormScreen(
                     }
                     ImageUtils.decodeBase64ToBitmap(b64)
                 }
+                val (resolvedLabel, _) = AppConstants.attachmentDisplay(currentService.code, slot)
                 compressingSlot = null
                 if (bmp == null) {
-                    val msg = "Foto ${slot.label} gagal ditampilkan. Silakan ambil ulang atau pilih foto lain."
+                    val msg = "Foto $resolvedLabel gagal ditampilkan. Silakan ambil ulang atau pilih foto lain."
                     slotErrors[slot.slotId] = msg
                     Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                 } else {
-                    val item = LocalAttachment(slot, b64, (bytes / 1024).coerceAtLeast(1), bmp)
+                    val item = LocalAttachment(slot, resolvedLabel, b64, (bytes / 1024).coerceAtLeast(1), bmp)
                     attachments[slot.slotId] = item
                     savedSlotIdsCsv = attachments.keys.joinToString(",")
                     validationError = null
@@ -308,8 +342,9 @@ fun SubmissionFormScreen(
                 }
             }.onFailure { err ->
                 compressingSlot = null
+                val (resolvedLabel, _) = AppConstants.attachmentDisplay(currentService.code, slot)
                 val reason = err.localizedMessage?.takeIf { it.isNotBlank() }
-                    ?: "Gagal memproses foto ${slot.label}. Coba ambil ulang atau pilih dari galeri."
+                    ?: "Gagal memproses foto $resolvedLabel. Coba ambil ulang atau pilih dari galeri."
                 slotErrors[slot.slotId] = reason
                 validationError = reason
                 Toast.makeText(context, reason, Toast.LENGTH_LONG).show()
@@ -384,14 +419,19 @@ fun SubmissionFormScreen(
         }
     }
 
-    BackHandler(enabled = submittedTrackingCode == null) {
+    val handleBackGesture: () -> Unit = {
         if (step > 0) {
             step -= 1
             validationError = null
-        } else {
+        } else if (hasUserEdited || attachments.isNotEmpty() || purpose.isNotBlank()) {
             showDiscardDialog = true
+        } else {
+            clearDraftFiles(context, draftSessionId)
+            onBack()
         }
     }
+
+    BackHandler(enabled = submittedTrackingCode == null, onBack = handleBackGesture)
 
     val stepTitles = listOf("Pemohon", "Data Surat", "Unggah Berkas", "Kirim")
     val requiredSlots = currentService.requiredAttachments
@@ -419,7 +459,10 @@ fun SubmissionFormScreen(
                 currentService.code == "F.23" && f("penghasilan_nominal").filter { it.isDigit() }.isEmpty() -> "Nominal penghasilan per bulan wajib diisi."
                 currentService.code == "F.24" && f("bidang_usaha").isBlank() -> "Bidang usaha wajib diisi."
                 currentService.code == "F.28" && (f("nama_usaha").isBlank() || f("bidang_usaha").isBlank()) -> "Nama usaha dan bidang usaha wajib diisi."
-                currentService.code == "F.08" && f("ghoib_nama").isBlank() -> "Nama orang yang tidak diketahui keberadaannya wajib diisi."
+                currentService.code == "F.11" && (
+                    ktpDusun.isBlank() || ktpRt.isBlank() || ktpRw.isBlank() ||
+                        ktpDesa.isBlank() || ktpKecamatan.isBlank() || ktpKabKota.isBlank()
+                    ) -> "Lengkapi seluruh kolom Alamat KTP (Dusun/Lingkungan, RT, RW, Desa/Kelurahan, Kecamatan, Kab./Kota)."
                 lingkungan.isBlank() -> "Pilih Lingkungan di Kelurahan Mekarsari."
                 rt.isBlank() || rw.isBlank() -> "Pilih RT dan RW sesuai Lingkungan."
                 currentService.code != "F.09" && purpose.trim().length < 3 -> "Isi keperluan pembuatan surat."
@@ -429,7 +472,8 @@ fun SubmissionFormScreen(
         2 -> {
             val missing = requiredSlots.filter { !attachments.containsKey(it.slotId) }
             if (missing.isNotEmpty()) {
-                "Lampirkan berkas wajib: ${missing.joinToString(", ") { it.label }}."
+                val names = missing.joinToString(", ") { AppConstants.attachmentDisplay(currentService.code, it).first }
+                "Lampirkan berkas wajib: $names."
             } else null
         }
         3 -> if (!statementAccepted) "Centang pernyataan kebenaran data sebelum mengirim." else null
@@ -442,7 +486,7 @@ fun SubmissionFormScreen(
             trackingCode = doneTrackingCode,
             service = currentService,
             onGoToHistory = onGoToHistory,
-            onBackHome = onBack,
+            onBackHome = onBackHome,
         )
         return
     }
@@ -457,9 +501,7 @@ fun SubmissionFormScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = {
-                        if (step > 0) { step -= 1; validationError = null } else showDiscardDialog = true
-                    }) {
+                    IconButton(onClick = handleBackGesture) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Kembali")
                     }
                 },
@@ -498,9 +540,10 @@ fun SubmissionFormScreen(
                                 step += 1
                                 scope.launch { scrollState.animateScrollTo(0) }
                             } else {
-                                val showStreetDetail = currentService.code in setOf("F.13", "F.28")
+                                val isDomicileService = currentService.code in setOf("F.11", "F.13", "F.28")
                                 val mapCopy = formFields.toMutableMap().apply {
-                                    put("alamat_detail", if (showStreetDetail) addressDetail.trim() else "")
+                                    put("alamat_detail", if (isDomicileService) addressDetail.trim() else "")
+                                    if (!isDomicileService) remove("alamat_ktp")
                                     if (currentService.code == "F.19") put("status_perkawinan", "Belum Kawin")
                                     if (currentService.code == "F.38") put("pekerjaan", "Belum/Tidak Bekerja")
                                     if (currentService.code == "F.20" && get("status_janda_duda").isNullOrBlank()) put("status_janda_duda", "Janda")
@@ -511,7 +554,8 @@ fun SubmissionFormScreen(
                                     }
                                 }
                                 val uploads = attachments.values.map {
-                                    PendingAttachmentUpload(it.slot.slotId, it.slot.label, it.base64)
+                                    val (resolvedLabel, _) = AppConstants.attachmentDisplay(currentService.code, it.slot)
+                                    PendingAttachmentUpload(it.slot.slotId, resolvedLabel, it.base64)
                                 }
                                 onSubmit(
                                     currentService,
@@ -594,38 +638,44 @@ fun SubmissionFormScreen(
                     0 -> StepApplicantInfo(
                         service = currentService,
                         domicileSubtype = domicileSubtype,
-                        onDomicileSubtypeChange = { sub ->
-                            domicileSubtype = sub
-                            currentServiceCode = when (sub) {
-                                "Penduduk" -> "F.11"
-                                "Perusahaan" -> if (initialService.code == "F.28") "F.28" else "F.13"
-                                else -> "F.13"
-                            }
-                        },
+                        onDomicileSubtypeChange = { sub -> domicileSubtype = sub; hasUserEdited = true },
                         applicantName = applicantName,
-                        onApplicantNameChange = { applicantName = it },
+                        onApplicantNameChange = { applicantName = it; hasUserEdited = true },
                         applicantWhatsapp = applicantWhatsapp,
-                        onApplicantWhatsappChange = { applicantWhatsapp = it },
+                        onApplicantWhatsappChange = { applicantWhatsapp = it; hasUserEdited = true },
                     )
                     1 -> StepTemplateDetails(
                         service = currentService,
                         domicileSubtype = domicileSubtype,
                         nik = nik,
-                        onNikChange = { nik = it.filter { c -> c.isDigit() }.take(16) },
+                        onNikChange = { nik = it.filter { c -> c.isDigit() }.take(16); hasUserEdited = true },
                         lingkungan = lingkungan,
                         rw = rw,
                         rt = rt,
                         addressDetail = addressDetail,
-                        onLingkunganChange = { lingkungan = it },
-                        onRwChange = { rw = it },
-                        onRtChange = { rt = it },
-                        onAddressDetailChange = { addressDetail = it },
+                        onLingkunganChange = { lingkungan = it; hasUserEdited = true },
+                        onRwChange = { rw = it; hasUserEdited = true },
+                        onRtChange = { rt = it; hasUserEdited = true },
+                        onAddressDetailChange = { addressDetail = it; hasUserEdited = true },
+                        ktpDusun = ktpDusun,
+                        ktpRt = ktpRt,
+                        ktpRw = ktpRw,
+                        ktpDesa = ktpDesa,
+                        ktpKecamatan = ktpKecamatan,
+                        ktpKabKota = ktpKabKota,
+                        onKtpDusunChange = { ktpDusun = it; syncKtpAddress(dusun = it) },
+                        onKtpRtChange = { ktpRt = it; syncKtpAddress(rtVal = it) },
+                        onKtpRwChange = { ktpRw = it; syncKtpAddress(rwVal = it) },
+                        onKtpDesaChange = { ktpDesa = it; syncKtpAddress(desa = it) },
+                        onKtpKecamatanChange = { ktpKecamatan = it; syncKtpAddress(kec = it) },
+                        onKtpKabKotaChange = { ktpKabKota = it; syncKtpAddress(kab = it) },
                         purpose = purpose,
-                        onPurposeChange = { purpose = it },
+                        onPurposeChange = { purpose = it; hasUserEdited = true },
                         getField = ::f,
                         setField = ::setF,
                     )
                     2 -> StepAttachments(
+                        serviceCode = currentService.code,
                         requiredSlots = requiredSlots,
                         optionalSlots = optionalSlots,
                         attachments = attachments,
@@ -648,7 +698,7 @@ fun SubmissionFormScreen(
                         applicantWhatsapp = applicantWhatsapp,
                         nik = if (currentService.code == "F.13") "" else nik,
                         address = AppConstants.formatFullAddress(
-                            if (currentService.code in setOf("F.13", "F.28")) addressDetail else "",
+                            if (currentService.code in setOf("F.11", "F.13", "F.28")) addressDetail else "",
                             rt,
                             rw,
                             lingkungan,
@@ -669,17 +719,23 @@ fun SubmissionFormScreen(
     if (showDiscardDialog) {
         AlertDialog(
             onDismissRequest = { showDiscardDialog = false },
-            title = { Text("Batalkan Pengajuan?") },
-            text = { Text("Isian formulir dan foto yang belum dikirim akan hilang.") },
+            title = { Text("Kembali ke Pilihan Layanan?") },
+            text = { Text("Isian formulir dan foto yang belum dikirim akan dihapus.") },
             confirmButton = {
-                TextButton(onClick = {
-                    showDiscardDialog = false
-                    clearDraftFiles(context, draftSessionId)
-                    onBack()
-                }) { Text("Ya, Keluar") }
+                TextButton(
+                    onClick = {
+                        showDiscardDialog = false
+                        clearDraftFiles(context, draftSessionId)
+                        onBack()
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Ya, Kembali") }
             },
             dismissButton = {
-                TextButton(onClick = { showDiscardDialog = false }) { Text("Lanjut Mengisi") }
+                TextButton(
+                    onClick = { showDiscardDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Lanjut Mengisi") }
             },
         )
     }
@@ -687,7 +743,7 @@ fun SubmissionFormScreen(
     previewingAttachment?.let { att ->
         att.preview?.let { bmp ->
             AttachmentPreviewDialog(
-                title = att.slot.label,
+                title = att.displayLabel,
                 bitmap = bmp,
                 sizeKb = att.sizeKb,
                 onRetakeCamera = {
@@ -728,43 +784,140 @@ private fun StepApplicantInfo(
     applicantWhatsapp: String,
     onApplicantWhatsappChange: (String) -> Unit,
 ) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Data Pemohon Layanan", style = MaterialTheme.typography.titleMedium)
-            Text(service.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (service.supportsDomicileSwitch) {
-                LanteraDropdown(
-                    label = "Jenis Layanan Domisili *",
-                    value = domicileSubtype,
-                    options = AppConstants.DOMICILE_SUBTYPES,
-                    onSelect = onDomicileSubtypeChange,
-                    supportingText = "Template formulir dan surat PDF otomatis menyesuaikan pilihan Anda.",
+    val requirements = remember(service.code) { AppConstants.serviceRequirements(service) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Data Pemohon Layanan", style = MaterialTheme.typography.titleMedium)
+                Text(service.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (service.supportsDomicileSwitch) {
+                    LanteraDropdown(
+                        label = "Jenis Layanan Domisili *",
+                        value = domicileSubtype,
+                        options = AppConstants.DOMICILE_SUBTYPES,
+                        onSelect = onDomicileSubtypeChange,
+                        supportingText = "Pilih jenis instansi (Lembaga, Yayasan, Perusahaan, atau Sekolah) untuk surat domisili.",
+                    )
+                }
+                OutlinedTextField(
+                    value = applicantName,
+                    onValueChange = onApplicantNameChange,
+                    label = { Text(if (service.code == "F.09") "Nama Lengkap Pelapor *" else "Nama Lengkap Pemohon *") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().testTag("input_applicant_name"),
+                )
+                OutlinedTextField(
+                    value = applicantWhatsapp,
+                    onValueChange = onApplicantWhatsappChange,
+                    label = { Text("Nomor WhatsApp Aktif *") },
+                    placeholder = { Text("08xxxxxxxxxx") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    supportingText = { Text("Digunakan admin untuk konfirmasi jika berkas perlu perbaikan.") },
+                    modifier = Modifier.fillMaxWidth().testTag("input_applicant_wa"),
                 )
             }
-            OutlinedTextField(
-                value = applicantName,
-                onValueChange = onApplicantNameChange,
-                label = { Text(if (service.code == "F.09") "Nama Lengkap Pelapor *" else "Nama Lengkap Pemohon *") },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().testTag("input_applicant_name"),
-            )
-            OutlinedTextField(
-                value = applicantWhatsapp,
-                onValueChange = onApplicantWhatsappChange,
-                label = { Text("Nomor WhatsApp Aktif *") },
-                placeholder = { Text("08xxxxxxxxxx") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                supportingText = { Text("Digunakan admin untuk konfirmasi jika berkas perlu perbaikan.") },
-                modifier = Modifier.fillMaxWidth().testTag("input_applicant_wa"),
-            )
+        }
+
+        // Petunjuk Persyaratan Berkas shown directly below active WhatsApp field
+        Surface(
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+            modifier = Modifier.fillMaxWidth().testTag("applicant_requirements_card"),
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.size(34.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Outlined.Checklist,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(19.dp),
+                            )
+                        }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Petunjuk Persyaratan (${service.code})",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            "Siapkan dokumen berikut untuk diunggah di Langkah 3:",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                requirements.forEachIndexed { index, req ->
+                    val letter = ('A' + index).toString()
+                    Row(
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Surface(
+                            color = if (req.isRequired) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
+                            shape = CircleShape,
+                            modifier = Modifier.size(24.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = letter,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (req.isRequired) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = req.label,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                Surface(
+                                    color = if (req.isRequired) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    shape = RoundedCornerShape(6.dp),
+                                ) {
+                                    Text(
+                                        text = if (req.isRequired) "WAJIB" else "OPSIONAL",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (req.isRequired) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
+                            Text(
+                                text = req.hint,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -783,6 +936,18 @@ private fun StepTemplateDetails(
     onRwChange: (String) -> Unit,
     onRtChange: (String) -> Unit,
     onAddressDetailChange: (String) -> Unit,
+    ktpDusun: String,
+    ktpRt: String,
+    ktpRw: String,
+    ktpDesa: String,
+    ktpKecamatan: String,
+    ktpKabKota: String,
+    onKtpDusunChange: (String) -> Unit,
+    onKtpRtChange: (String) -> Unit,
+    onKtpRwChange: (String) -> Unit,
+    onKtpDesaChange: (String) -> Unit,
+    onKtpKecamatanChange: (String) -> Unit,
+    onKtpKabKotaChange: (String) -> Unit,
     purpose: String,
     onPurposeChange: (String) -> Unit,
     getField: (String) -> String,
@@ -808,6 +973,7 @@ private fun StepTemplateDetails(
                         "Perusahaan" -> {
                             FormTextField("Pimpinan / Direktur *", getField("pimpinan")) { setField("pimpinan", it) }
                             FormTextField("Bidang Usaha *", getField("bidang_usaha"), placeholder = "Contoh: Perdagangan / Jasa") { setField("bidang_usaha", it) }
+                            FormTextField("No. Akta / NIB (Opsional)", getField("nomor_legalitas"), placeholder = "Kosongkan jika tidak dicantumkan") { setField("nomor_legalitas", it) }
                         }
                         else -> {
                             FormTextField("Nama Ketua *", getField("pimpinan")) { setField("pimpinan", it) }
@@ -815,6 +981,23 @@ private fun StepTemplateDetails(
                             FormTextField("Nama Bendahara", getField("bendahara")) { setField("bendahara", it) }
                         }
                     }
+                    HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                    KtpAddressSection(
+                        dusun = ktpDusun,
+                        rt = ktpRt,
+                        rw = ktpRw,
+                        desaKelurahan = ktpDesa,
+                        kecamatan = ktpKecamatan,
+                        kabKota = ktpKabKota,
+                        onDusunChange = onKtpDusunChange,
+                        onRtChange = onKtpRtChange,
+                        onRwChange = onKtpRwChange,
+                        onDesaKelurahanChange = onKtpDesaChange,
+                        onKecamatanChange = onKtpKecamatanChange,
+                        onKabKotaChange = onKtpKabKotaChange,
+                        required = false,
+                        emptyPreviewHint = "Kosongkan jika sama dengan alamat domisili $subtype.",
+                    )
                 }
 
                 "F.09" -> {
@@ -861,7 +1044,22 @@ private fun StepTemplateDetails(
                 "F.28" -> {
                     Text("Data Pemilik & Usaha (F.28)", style = MaterialTheme.typography.titleMedium)
                     FormTextField("NIK Pemilik (16 digit) *", nik, KeyboardType.Number, supporting = "${nik.length}/16 digit") { onNikChange(it) }
-                    FormTextField("Alamat Sesuai KTP", getField("alamat_ktp"), placeholder = "Kosongkan jika sama dengan alamat usaha") { setField("alamat_ktp", it) }
+                    KtpAddressSection(
+                        dusun = ktpDusun,
+                        rt = ktpRt,
+                        rw = ktpRw,
+                        desaKelurahan = ktpDesa,
+                        kecamatan = ktpKecamatan,
+                        kabKota = ktpKabKota,
+                        onDusunChange = onKtpDusunChange,
+                        onRtChange = onKtpRtChange,
+                        onRwChange = onKtpRwChange,
+                        onDesaKelurahanChange = onKtpDesaChange,
+                        onKecamatanChange = onKtpKecamatanChange,
+                        onKabKotaChange = onKtpKabKotaChange,
+                        required = false,
+                        emptyPreviewHint = "Kosongkan jika sama dengan alamat domisili usaha.",
+                    )
                     HorizontalDivider(Modifier.padding(vertical = 4.dp))
                     FormTextField("Nama Usaha / Perusahaan *", getField("nama_usaha")) { setField("nama_usaha", it) }
                     FormTextField("Bidang Usaha *", getField("bidang_usaha"), placeholder = "Contoh: Perdagangan / Kuliner / Jasa") { setField("bidang_usaha", it) }
@@ -892,6 +1090,24 @@ private fun StepTemplateDetails(
                     }
                     if (service.code != "F.38") {
                         FormTextField("Pekerjaan", getField("pekerjaan"), placeholder = "Contoh: Wiraswasta / Karyawan / Pelajar") { setField("pekerjaan", it) }
+                    }
+                    if (service.code == "F.11") {
+                        KtpAddressSection(
+                            dusun = ktpDusun,
+                            rt = ktpRt,
+                            rw = ktpRw,
+                            desaKelurahan = ktpDesa,
+                            kecamatan = ktpKecamatan,
+                            kabKota = ktpKabKota,
+                            onDusunChange = onKtpDusunChange,
+                            onRtChange = onKtpRtChange,
+                            onRwChange = onKtpRwChange,
+                            onDesaKelurahanChange = onKtpDesaChange,
+                            onKecamatanChange = onKtpKecamatanChange,
+                            onKabKotaChange = onKtpKabKotaChange,
+                            required = true,
+                            emptyPreviewHint = "Lengkapi semua kolom di atas untuk menyusun Alamat KTP.",
+                        )
                     }
 
                     when (service.code) {
@@ -935,22 +1151,6 @@ private fun StepTemplateDetails(
                             }
                             LanteraDropdown("Jenis Kelamin Anak", getField("anak_jenis_kelamin").ifBlank { "Laki-laki" }, AppConstants.GENDER_OPTIONS, { setField("anak_jenis_kelamin", it) })
                         }
-                        "F.08" -> {
-                            HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                            Text("Data Orang Tidak Diketahui Keberadaannya", style = MaterialTheme.typography.titleMedium)
-                            FormTextField("Nama Lengkap *", getField("ghoib_nama")) { setField("ghoib_nama", it) }
-                            TtlSplitField(
-                                placeLabel = "Tempat Lahir",
-                                dateLabel = "Tgl. Lahir",
-                                combinedValue = getField("ghoib_ttl"),
-                                onCombinedChange = { setField("ghoib_ttl", it) },
-                                dialogTitle = "Tanggal Lahir",
-                                defaultYear = 1985,
-                            )
-                            FormTextField("Hubungan dengan Pelapor", getField("ghoib_hubungan")) { setField("ghoib_hubungan", it) }
-                            FormTextField("Alamat Terakhir", getField("ghoib_alamat")) { setField("ghoib_alamat", it) }
-                            FormTextField("Tidak Diketahui Sejak Tanggal", getField("ghoib_sejak"), placeholder = "Contoh: Januari 2024") { setField("ghoib_sejak", it) }
-                        }
                     }
                 }
             }
@@ -958,10 +1158,10 @@ private fun StepTemplateDetails(
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
             Text(
                 when (service.code) {
-                    "F.28" -> "Alamat Usaha (Wilayah Mekarsari)"
+                    "F.28" -> "Alamat Domisili Usaha (Wilayah Mekarsari)"
                     "F.13" -> "Alamat Domisili ${domicileSubtype.ifBlank { "Lembaga" }}"
                     "F.11" -> "Alamat Domisili (Wilayah Mekarsari)"
-                    else -> "Alamat (Wilayah Mekarsari)"
+                    else -> "Alamat Domisili (Wilayah Mekarsari)"
                 },
                 style = MaterialTheme.typography.titleMedium,
             )
@@ -974,8 +1174,8 @@ private fun StepTemplateDetails(
                 onRwChange = onRwChange,
                 onRtChange = onRtChange,
                 onAddressDetailChange = onAddressDetailChange,
-                detailLabel = "Nama Jalan / No. Lokasi",
-                showDetailField = service.code in setOf("F.13", "F.28"),
+                detailLabel = "Nama Jalan / No. Rumah / Lokasi",
+                showDetailField = service.code in setOf("F.11", "F.13", "F.28"),
             )
 
             if (service.code != "F.09") {
@@ -1023,6 +1223,7 @@ private fun FormTextField(
 
 @Composable
 private fun StepAttachments(
+    serviceCode: String,
     requiredSlots: List<AttachmentSlot>,
     optionalSlots: List<AttachmentSlot>,
     attachments: Map<String, LocalAttachment>,
@@ -1042,8 +1243,11 @@ private fun StepAttachments(
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Dokumen Persyaratan Wajib", style = MaterialTheme.typography.titleMedium)
         requiredSlots.forEach { slot ->
+            val (displayLabel, displayHint) = AppConstants.attachmentDisplay(serviceCode, slot)
             AttachmentUploadCard(
                 slot = slot,
+                displayLabel = displayLabel,
+                displayHint = displayHint,
                 required = true,
                 item = attachments[slot.slotId],
                 errorText = slotErrors[slot.slotId],
@@ -1076,8 +1280,11 @@ private fun StepAttachments(
             AnimatedVisibility(visible = showOptional) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     optionalSlots.forEach { slot ->
+                        val (displayLabel, displayHint) = AppConstants.attachmentDisplay(serviceCode, slot)
                         AttachmentUploadCard(
                             slot = slot,
+                            displayLabel = displayLabel,
+                            displayHint = displayHint,
                             required = false,
                             item = attachments[slot.slotId],
                             errorText = slotErrors[slot.slotId],
@@ -1097,6 +1304,8 @@ private fun StepAttachments(
 @Composable
 private fun AttachmentUploadCard(
     slot: AttachmentSlot,
+    displayLabel: String,
+    displayHint: String,
     required: Boolean,
     item: LocalAttachment?,
     errorText: String?,
@@ -1124,7 +1333,7 @@ private fun AttachmentUploadCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(slot.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
+                        Text(displayLabel, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
                         Surface(
                             color = if (required) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainer,
                             shape = RoundedCornerShape(6.dp),
@@ -1138,11 +1347,11 @@ private fun AttachmentUploadCard(
                         }
                     }
                     Spacer(Modifier.height(2.dp))
-                    Text(slot.hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(displayHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (item != null) {
                     IconButton(onClick = onRemove) {
-                        Icon(Icons.Outlined.Delete, contentDescription = "Hapus ${slot.label}", tint = MaterialTheme.colorScheme.error)
+                        Icon(Icons.Outlined.Delete, contentDescription = "Hapus $displayLabel", tint = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -1179,7 +1388,7 @@ private fun AttachmentUploadCard(
                 ) {
                     Image(
                         bitmap = item.preview.asImageBitmap(),
-                        contentDescription = "Preview ${slot.label}",
+                        contentDescription = "Preview $displayLabel",
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -1297,7 +1506,10 @@ private fun StepReviewAndStatement(
                 ReviewRow("Nama Pemohon", applicantName)
                 ReviewRow("No. WhatsApp", applicantWhatsapp)
                 if (nik.isNotBlank()) ReviewRow("NIK", nik)
-                ReviewRow("Alamat Surat", address)
+                if (service.code in setOf("F.11", "F.13", "F.28")) {
+                    formFields["alamat_ktp"]?.takeIf { it.isNotBlank() }?.let { ReviewRow("Alamat KTP", it) }
+                }
+                ReviewRow(if (service.code == "F.28") "Alamat Domisili Usaha" else "Alamat Domisili", address)
                 if (purpose.isNotBlank()) ReviewRow("Keperluan", purpose)
                 formFields["nama_instansi"]?.takeIf { it.isNotBlank() }?.let { ReviewRow("Nama Instansi", it) }
                 formFields["nama_usaha"]?.takeIf { it.isNotBlank() }?.let { ReviewRow("Nama Usaha", it) }
@@ -1305,7 +1517,7 @@ private fun StepReviewAndStatement(
                 formFields["penghasilan_nominal"]?.takeIf { it.isNotBlank() }?.let { ReviewRow("Penghasilan", "Rp ${FormatUtils.formatRupiah(it)}") }
                 formFields["anak_nama"]?.takeIf { it.isNotBlank() }?.let { ReviewRow("Nama Anak/Siswa", it) }
                 formFields["alm_nama"]?.takeIf { it.isNotBlank() }?.let { ReviewRow("Nama Almarhum/ah", it) }
-                ReviewRow("Berkas Terlampir", "${attachments.size} foto (${attachments.joinToString { it.slot.label }})")
+                ReviewRow("Berkas Terlampir", "${attachments.size} foto (${attachments.joinToString { it.displayLabel }})")
                 if (attachments.isNotEmpty()) {
                     Text(
                         "Ketuk foto untuk memeriksa kejelasan sebelum mengirim:",
@@ -1337,21 +1549,21 @@ private fun StepReviewAndStatement(
                                     if (bmp != null) {
                                         Image(
                                             bitmap = bmp.asImageBitmap(),
-                                            contentDescription = "Preview ${att.slot.label}",
+                                            contentDescription = "Preview ${att.displayLabel}",
                                             contentScale = ContentScale.Fit,
                                             modifier = Modifier.fillMaxSize(),
                                         )
                                     } else {
                                         Icon(
                                             Icons.Outlined.Visibility,
-                                            contentDescription = "Preview ${att.slot.label}",
+                                            contentDescription = "Preview ${att.displayLabel}",
                                             tint = MaterialTheme.colorScheme.inverseOnSurface,
                                         )
                                     }
                                 }
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    att.slot.label,
+                                    att.displayLabel,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,

@@ -160,8 +160,8 @@ fun OfficialDashboardScreen(
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Surface(color = Color.White, shape = RoundedCornerShape(12.dp), modifier = Modifier.size(44.dp)) {
                             Image(
-                                painter = painterResource(R.drawable.logo_lantera),
-                                contentDescription = "Logo Lantera",
+                                painter = painterResource(R.drawable.logo_kota_banjar_app),
+                                contentDescription = "Logo Kota Banjar",
                                 modifier = Modifier.padding(5.dp),
                             )
                         }

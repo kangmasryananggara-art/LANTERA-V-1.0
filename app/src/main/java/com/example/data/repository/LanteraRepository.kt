@@ -29,6 +29,7 @@ import com.google.firebase.firestore.DocumentSnapshot.ServerTimestampBehavior
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -325,10 +326,10 @@ class LanteraRepository(
         emitAll(
             db.collection(path)
                 .whereEqualTo("userId", userId)
-                .snapshots()
+                .snapshots(MetadataChanges.INCLUDE)
                 .map { snap ->
                     snap.toObjects(LetterSubmission::class.java, ServerTimestampBehavior.ESTIMATE)
-                        .sortedByDescending { it.createdAt?.seconds ?: 0L }
+                        .sortedByDescending { it.createdAt?.toDate()?.time ?: Long.MAX_VALUE }
                 }
                 .onEach { list -> syncSubmissionsToLocalSql(list) }
                 .logFirestoreErrors(OperationType.LIST, path, uid)
@@ -340,10 +341,10 @@ class LanteraRepository(
         val path = "submissions"
         emitAll(
             db.collection(path)
-                .snapshots()
+                .snapshots(MetadataChanges.INCLUDE)
                 .map { snap ->
                     snap.toObjects(LetterSubmission::class.java, ServerTimestampBehavior.ESTIMATE)
-                        .sortedByDescending { it.createdAt?.seconds ?: 0L }
+                        .sortedByDescending { it.createdAt?.toDate()?.time ?: Long.MAX_VALUE }
                 }
                 .onEach { list -> syncSubmissionsToLocalSql(list) }
                 .logFirestoreErrors(OperationType.LIST, path, uid)
@@ -359,10 +360,10 @@ class LanteraRepository(
             db.collection(path)
                 .whereEqualTo("rw", normRw)
                 .whereEqualTo("rt", normRt)
-                .snapshots()
+                .snapshots(MetadataChanges.INCLUDE)
                 .map { snap ->
                     snap.toObjects(LetterSubmission::class.java, ServerTimestampBehavior.ESTIMATE)
-                        .sortedByDescending { it.createdAt?.seconds ?: 0L }
+                        .sortedByDescending { it.createdAt?.toDate()?.time ?: Long.MAX_VALUE }
                 }
                 .onEach { list -> syncSubmissionsToLocalSql(list) }
                 .logFirestoreErrors(OperationType.LIST, path, uid)
@@ -377,10 +378,10 @@ class LanteraRepository(
             db.collection(path)
                 .whereEqualTo("rw", normRw)
                 .whereEqualTo("rtVerified", true)
-                .snapshots()
+                .snapshots(MetadataChanges.INCLUDE)
                 .map { snap ->
                     snap.toObjects(LetterSubmission::class.java, ServerTimestampBehavior.ESTIMATE)
-                        .sortedByDescending { it.createdAt?.seconds ?: 0L }
+                        .sortedByDescending { it.createdAt?.toDate()?.time ?: Long.MAX_VALUE }
                 }
                 .onEach { list -> syncSubmissionsToLocalSql(list) }
                 .logFirestoreErrors(OperationType.LIST, path, uid)
@@ -550,7 +551,15 @@ class LanteraRepository(
                 isStatusChanged -> "Status diperbarui menjadi ${newStatus.label}."
                 else -> "Data pengajuan diperbarui oleh admin."
             }
-            if (isStatusChanged || statusChangedNote != null || updatedFormData != submission.formData || updatedApplicantName != submission.applicantName) {
+            if (
+                isStatusChanged ||
+                statusChangedNote != null ||
+                adminNote.trim() != submission.adminNote.trim() ||
+                letterNumber.trim() != submission.letterNumber.trim() ||
+                updatedFormData != submission.formData ||
+                updatedApplicantName != submission.applicantName ||
+                updatedPurpose != submission.purpose
+            ) {
                 existingHistory.add(
                     StatusHistoryEntry(
                         status = newStatus.name,
@@ -1131,11 +1140,11 @@ class LanteraRepository(
             val name = snap.getString("name").orEmpty()
             val jabatan = snap.getString("jabatan").orEmpty()
             if (role !in listOf("rt", "rw") || kodeWilayah.isBlank() || rw.isBlank()) {
-                return Result.failure(IllegalStateException("Data undangan petugas tidak lengkap."))
+                return Result.failure(IllegalStateException("Data undangan Ketua RT/RW tidak lengkap."))
             }
             if (!expectedRole.isNullOrBlank() && !role.equals(expectedRole, ignoreCase = true)) {
                 val actualLabel = if (role == "rw") "Ketua RW" else "Ketua RT"
-                val tabLabel = if (expectedRole.equals("rw", true)) "Petugas RW" else "Petugas RT"
+                val tabLabel = if (expectedRole.equals("rw", true)) "Ketua RW" else "Ketua RT"
                 return Result.failure(
                     IllegalArgumentException("Kode wilayah $kodeWilayah terdaftar sebagai $actualLabel, bukan $tabLabel. Silakan pindah tab yang sesuai.")
                 )

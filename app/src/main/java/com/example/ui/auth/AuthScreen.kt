@@ -37,7 +37,6 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Schedule
@@ -186,7 +185,7 @@ fun AuthScreen(
                         modifier = Modifier.size(84.dp),
                     ) {
                         Image(
-                            painter = painterResource(R.drawable.logo_lantera),
+                            painter = painterResource(R.drawable.logo_kota_banjar_app),
                             contentDescription = stringResource(R.string.auth_logo_lantera_desc),
                             contentScale = ContentScale.Fit,
                             modifier = Modifier.padding(10.dp),
@@ -616,29 +615,6 @@ fun AuthScreen(
                             }
 
                             AuthLoginTab.ADMIN -> {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f),
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.Top,
-                                        modifier = Modifier.padding(12.dp),
-                                    ) {
-                                        Icon(
-                                            Icons.Outlined.Info,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.tertiary,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(
-                                            text = stringResource(R.string.auth_admin_info_note),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                        )
-                                    }
-                                }
                                 Button(
                                     onClick = onAdminGoogleSignIn,
                                     enabled = !isLoading,
@@ -930,7 +906,7 @@ fun WelcomeIntroDialog(
                             modifier = Modifier.size(82.dp),
                         ) {
                             Image(
-                                painter = painterResource(R.drawable.logo_lantera),
+                                painter = painterResource(R.drawable.logo_kota_banjar_app),
                                 contentDescription = stringResource(R.string.auth_logo_lantera_desc),
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier.padding(10.dp),

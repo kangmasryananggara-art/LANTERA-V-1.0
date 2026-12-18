@@ -151,7 +151,7 @@ fun AdminDashboardScreen(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Surface(color = Color.White, shape = RoundedCornerShape(12.dp), modifier = Modifier.size(44.dp)) {
-                            Image(painter = painterResource(R.drawable.logo_lantera), contentDescription = "Logo Lantera", modifier = Modifier.padding(5.dp))
+                            Image(painter = painterResource(R.drawable.logo_kota_banjar_app), contentDescription = "Logo Kota Banjar", modifier = Modifier.padding(5.dp))
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
@@ -184,7 +184,7 @@ fun AdminDashboardScreen(
                     // KPI 2x2 Grid
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                         AdminKpiTile(
-                            title = "Siap Admin",
+                            title = "Verifikasi Admin",
                             value = siapAdmin.size.toString(),
                             icon = Icons.Outlined.HourglassTop,
                             tint = ext.goldAccent,
@@ -316,8 +316,8 @@ fun AdminDashboardScreen(
                     .padding(top = 18.dp, bottom = 6.dp),
             ) {
                 SectionHeader(
-                    title = "Antrean Siap Diverifikasi Admin",
-                    subtitle = "${siapAdmin.size} siap diproses • $diRtRw menunggu RT/RW",
+                    title = "Antrean Verifikasi Admin",
+                    subtitle = "${siapAdmin.size} menunggu verifikasi Admin • $diRtRw menunggu RT/RW",
                     actionLabel = "Lihat Semua",
                     onAction = { onOpenAllRequests(SubmissionStatus.MENUNGGU) },
                 )
@@ -328,7 +328,7 @@ fun AdminDashboardScreen(
             item {
                 Box(Modifier.fillMaxWidth().widthIn(max = 760.dp).padding(horizontal = 16.dp)) {
                     EmptyStateCard(
-                        title = "Tidak ada antrean siap Admin",
+                        title = "Tidak ada antrean verifikasi Admin",
                         subtitle = if (diRtRw > 0) {
                             "Saat ini ada $diRtRw permohonan yang masih menunggu verifikasi Ketua RT/RW. Buka tab Permohonan jika perlu membantu bypass."
                         } else {

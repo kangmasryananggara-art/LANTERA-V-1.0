@@ -89,7 +89,7 @@ object AppConstants {
 
     val WIDOW_STATUS_OPTIONS = listOf("Janda", "Duda", "Janda (Cerai Hidup)", "Janda (Cerai Mati)", "Duda (Cerai Hidup)", "Duda (Cerai Mati)")
 
-    val DOMICILE_SUBTYPES = listOf("Penduduk", "Perusahaan", "Lembaga", "Yayasan", "Sekolah")
+    val DOMICILE_SUBTYPES = listOf("Lembaga", "Yayasan", "Perusahaan", "Sekolah")
 
     val LINGKUNGAN_LIST = listOf(
         "Cimenyan I",
@@ -200,164 +200,210 @@ object AppConstants {
     val SERVICES = listOf(
         ServiceDefinition(
             code = "F.07",
-            title = "Surat Keterangan Pengajuan KIS PBI",
+            title = "Pengajuan BPJS / KIS PBI",
             shortTitle = "Pengajuan KIS PBI",
             category = ServiceCategory.SOSIAL,
             letterPrefix = "B/460",
             letterTitle = "SURAT KETERANGAN PENGAJUAN KIS PBI",
-            description = "Pengantar keterangan untuk pengajuan Kartu Indonesia Sehat Penerima Bantuan Iuran.",
+            description = "Pengantar daftar BPJS Kesehatan gratis pemerintah (KIS PBI).",
             estimatedTime = "",
-            requiredAttachments = listOf(AttachmentSlot.PENGANTAR_RTRW, AttachmentSlot.KTP, AttachmentSlot.KK),
-            optionalAttachments = listOf(AttachmentSlot.PENDUKUNG_1),
-        ),
-        ServiceDefinition(
-            code = "F.08",
-            title = "Surat Keterangan Tidak Diketahui Keberadaannya (GHOIB)",
-            shortTitle = "Keterangan Ghoib",
-            category = ServiceCategory.KEPENDUDUKAN,
-            letterPrefix = "B/474",
-            letterTitle = "SURAT KETERANGAN GHOIB",
-            description = "Keterangan bahwa seseorang/anggota keluarga tidak diketahui keberadaannya.",
-            estimatedTime = "",
-            requiredAttachments = listOf(AttachmentSlot.PENGANTAR_RTRW, AttachmentSlot.KTP, AttachmentSlot.KK),
+            requiredAttachments = listOf(
+                AttachmentSlot.KTP,
+                AttachmentSlot.KK,
+            ),
             optionalAttachments = listOf(AttachmentSlot.PENDUKUNG_1),
         ),
         ServiceDefinition(
             code = "F.09",
             title = "Surat Keterangan Kematian",
-            shortTitle = "Keterangan Kematian",
+            shortTitle = "Surat Kematian",
             category = ServiceCategory.KEPENDUDUKAN,
             letterPrefix = "B/474.3",
             letterTitle = "KETERANGAN KEMATIAN",
-            description = "Keterangan resmi kematian warga (format rangkap 3 sesuai template kelurahan).",
+            description = "Keterangan resmi kematian warga Kelurahan Mekarsari.",
             estimatedTime = "",
-            requiredAttachments = listOf(AttachmentSlot.PENGANTAR_RTRW, AttachmentSlot.KTP, AttachmentSlot.KK),
-            optionalAttachments = listOf(AttachmentSlot.SURAT_RS, AttachmentSlot.PENDUKUNG_1),
+            requiredAttachments = listOf(
+                AttachmentSlot.KTP,
+                AttachmentSlot.KTP_ALM,
+                AttachmentSlot.KK,
+            ),
+            optionalAttachments = listOf(AttachmentSlot.PENDUKUNG_1),
         ),
         ServiceDefinition(
             code = "F.11",
-            title = "Surat Keterangan Domisili Penduduk",
-            shortTitle = "Domisili Penduduk",
+            title = "Domisili Tempat Tinggal",
+            shortTitle = "Domisili Tempat Tinggal",
             category = ServiceCategory.DOMISILI,
             letterPrefix = "B/470",
             letterTitle = "SURAT KETERANGAN DOMISILI",
-            description = "Keterangan tempat tinggal/domisili penduduk di wilayah Kelurahan Mekarsari.",
+            description = "Keterangan tempat tinggal resmi warga Kelurahan Mekarsari.",
             estimatedTime = "",
-            requiredAttachments = listOf(AttachmentSlot.PENGANTAR_RTRW, AttachmentSlot.KTP, AttachmentSlot.KK),
+            requiredAttachments = listOf(
+                AttachmentSlot.KTP,
+                AttachmentSlot.KK,
+                AttachmentSlot.PENGANTAR_RTRW,
+            ),
             optionalAttachments = listOf(AttachmentSlot.PENDUKUNG_1),
-            supportsDomicileSwitch = true,
+            supportsDomicileSwitch = false,
         ),
         ServiceDefinition(
             code = "F.13",
-            title = "Surat Keterangan Domisili Lembaga, Yayasan, dan Perusahaan",
-            shortTitle = "Domisili Lembaga/Sekolah",
+            title = "Domisili Lembaga, Yayasan & Perusahaan",
+            shortTitle = "Domisili Lembaga",
             category = ServiceCategory.DOMISILI,
             letterPrefix = "B/470",
             letterTitle = "SURAT KETERANGAN DOMISILI",
-            description = "Domisili untuk Lembaga, Yayasan, Sekolah, atau Perusahaan (template otomatis menyesuaikan).",
+            description = "Domisili untuk Lembaga, Yayasan, Perusahaan, atau Sekolah.",
             estimatedTime = "",
-            requiredAttachments = listOf(AttachmentSlot.PENGANTAR_RTRW, AttachmentSlot.KTP, AttachmentSlot.KK, AttachmentSlot.KEGIATAN_USAHA),
+            requiredAttachments = listOf(
+                AttachmentSlot.KTP,
+                AttachmentSlot.KTP_PIMPINAN,
+                AttachmentSlot.SK_PENDIRIAN,
+                AttachmentSlot.PENGANTAR_RTRW,
+            ),
             optionalAttachments = listOf(AttachmentSlot.PENDUKUNG_1),
             supportsDomicileSwitch = true,
         ),
         ServiceDefinition(
             code = "F.19",
-            title = "Surat Keterangan Belum Menikah",
+            title = "Keterangan Belum Menikah",
             shortTitle = "Belum Menikah",
             category = ServiceCategory.KEPENDUDUKAN,
             letterPrefix = "B/138",
             letterTitle = "SURAT KETERANGAN BELUM MENIKAH",
-            description = "Keterangan status belum menikah untuk keperluan pekerjaan, beasiswa, atau administrasi.",
+            description = "Keterangan belum menikah untuk kerja, beasiswa, atau nikah.",
             estimatedTime = "",
-            requiredAttachments = listOf(AttachmentSlot.PENGANTAR_RTRW, AttachmentSlot.KTP, AttachmentSlot.KK),
+            requiredAttachments = listOf(AttachmentSlot.KTP, AttachmentSlot.KK),
             optionalAttachments = listOf(AttachmentSlot.PENDUKUNG_1),
         ),
         ServiceDefinition(
             code = "F.20",
-            title = "Surat Keterangan Janda/Duda",
+            title = "Keterangan Janda / Duda",
             shortTitle = "Status Janda/Duda",
             category = ServiceCategory.KEPENDUDUKAN,
             letterPrefix = "B/145",
             letterTitle = "SURAT KETERANGAN",
-            description = "Keterangan resmi status perkawinan janda atau duda sesuai pengantar RT/RW.",
+            description = "Keterangan resmi status janda atau duda bagi warga.",
             estimatedTime = "",
-            requiredAttachments = listOf(AttachmentSlot.PENGANTAR_RTRW, AttachmentSlot.KTP, AttachmentSlot.KK),
+            requiredAttachments = listOf(
+                AttachmentSlot.KTP,
+                AttachmentSlot.KK,
+                AttachmentSlot.AKTA_CERAI,
+            ),
             optionalAttachments = listOf(AttachmentSlot.PENDUKUNG_1),
         ),
         ServiceDefinition(
             code = "F.22",
-            title = "Surat Keterangan Tidak Mampu (SKTM) Sekolah",
+            title = "SKTM Pendidikan / Sekolah",
             shortTitle = "SKTM Sekolah",
             category = ServiceCategory.SOSIAL,
             letterPrefix = "B/460",
             letterTitle = "SURAT KETERANGAN TIDAK MAMPU",
-            description = "Keterangan tidak mampu untuk orang tua/wali dan siswa keperluan pendidikan/beasiswa.",
+            description = "Keterangan tidak mampu untuk sekolah, KIP, atau beasiswa.",
             estimatedTime = "",
-            requiredAttachments = listOf(AttachmentSlot.PENGANTAR_RTRW, AttachmentSlot.KTP, AttachmentSlot.KK),
+            requiredAttachments = listOf(
+                AttachmentSlot.KTP,
+                AttachmentSlot.KK,
+                AttachmentSlot.KIA,
+            ),
             optionalAttachments = listOf(AttachmentSlot.PENDUKUNG_1),
         ),
         ServiceDefinition(
             code = "F.23",
-            title = "Surat Keterangan Penghasilan",
+            title = "Keterangan Penghasilan",
             shortTitle = "Keterangan Penghasilan",
             category = ServiceCategory.EKONOMI,
             letterPrefix = "B/045.2",
             letterTitle = "SURAT KETERANGAN PENGHASILAN",
-            description = "Keterangan besaran penghasilan per bulan (angka dan terbilang otomatis).",
+            description = "Keterangan rata-rata penghasilan per bulan pekerja/usaha.",
             estimatedTime = "",
-            requiredAttachments = listOf(AttachmentSlot.PENGANTAR_RTRW, AttachmentSlot.KTP, AttachmentSlot.KK),
+            requiredAttachments = listOf(
+                AttachmentSlot.KTP,
+                AttachmentSlot.KK,
+                AttachmentSlot.BUKTI_PENGHASILAN,
+            ),
             optionalAttachments = listOf(AttachmentSlot.PENDUKUNG_1),
         ),
         ServiceDefinition(
             code = "F.24",
-            title = "Surat Keterangan Usaha",
-            shortTitle = "Keterangan Usaha (SKU)",
+            title = "Surat Keterangan Usaha (SKU)",
+            shortTitle = "Keterangan Usaha",
             category = ServiceCategory.EKONOMI,
             letterPrefix = "B/517",
             letterTitle = "SURAT KETERANGAN USAHA",
-            description = "Keterangan kepemilikan/bidang usaha warga. Wajib melampirkan foto kegiatan usaha.",
+            description = "Bukti kepemilikan usaha/UMKM untuk bank atau izin usaha.",
             estimatedTime = "",
-            requiredAttachments = listOf(AttachmentSlot.PENGANTAR_RTRW, AttachmentSlot.KTP, AttachmentSlot.KK, AttachmentSlot.KEGIATAN_USAHA),
+            requiredAttachments = listOf(
+                AttachmentSlot.KTP,
+                AttachmentSlot.KK,
+                AttachmentSlot.KEGIATAN_USAHA,
+            ),
             optionalAttachments = listOf(AttachmentSlot.PENDUKUNG_1),
         ),
         ServiceDefinition(
             code = "F.27",
-            title = "Surat Keterangan Belum Memiliki Rumah",
-            shortTitle = "Belum Memiliki Rumah",
+            title = "Belum Memiliki Rumah",
+            shortTitle = "Belum Punya Rumah",
             category = ServiceCategory.SOSIAL,
             letterPrefix = "B/045.2",
             letterTitle = "SURAT KETERANGAN BELUM MEMILIKI RUMAH",
-            description = "Keterangan bahwa pemohon belum memiliki rumah untuk KPR subsidi atau administrasi.",
+            description = "Keterangan belum punya rumah untuk KPR subsidi/bantuan.",
             estimatedTime = "",
-            requiredAttachments = listOf(AttachmentSlot.PENGANTAR_RTRW, AttachmentSlot.KTP, AttachmentSlot.KK),
+            requiredAttachments = listOf(AttachmentSlot.KTP, AttachmentSlot.KK),
             optionalAttachments = listOf(AttachmentSlot.PENDUKUNG_1),
         ),
         ServiceDefinition(
             code = "F.28",
-            title = "Surat Keterangan Domisili Usaha",
-            shortTitle = "Domisili Usaha",
+            title = "Domisili Tempat Usaha",
+            shortTitle = "Domisili Tempat Usaha",
             category = ServiceCategory.EKONOMI,
             letterPrefix = "B/470",
             letterTitle = "SURAT KETERANGAN DOMISILI USAHA",
-            description = "Bukti alamat/domisili usaha atau perusahaan di wilayah Kelurahan Mekarsari.",
+            description = "Keterangan alamat lokasi usaha atau toko di Mekarsari.",
             estimatedTime = "",
-            requiredAttachments = listOf(AttachmentSlot.PENGANTAR_RTRW, AttachmentSlot.KTP, AttachmentSlot.KK, AttachmentSlot.KEGIATAN_USAHA),
+            requiredAttachments = listOf(
+                AttachmentSlot.KTP,
+                AttachmentSlot.KK,
+                AttachmentSlot.KEGIATAN_USAHA,
+                AttachmentSlot.PENGANTAR_RTRW,
+            ),
             optionalAttachments = listOf(AttachmentSlot.PENDUKUNG_1),
-            supportsDomicileSwitch = true,
+            supportsDomicileSwitch = false,
         ),
         ServiceDefinition(
             code = "F.38",
-            title = "Surat Keterangan Belum Mempunyai Pekerjaan",
+            title = "Keterangan Belum Bekerja",
             shortTitle = "Belum Bekerja",
             category = ServiceCategory.KEPENDUDUKAN,
             letterPrefix = "B/517",
             letterTitle = "SURAT KETERANGAN BELUM BEKERJA",
-            description = "Keterangan bahwa warga bersangkutan saat ini belum mempunyai pekerjaan.",
+            description = "Keterangan pemohon saat ini belum memiliki pekerjaan tetap.",
             estimatedTime = "",
-            requiredAttachments = listOf(AttachmentSlot.PENGANTAR_RTRW, AttachmentSlot.KTP, AttachmentSlot.KK),
+            requiredAttachments = listOf(AttachmentSlot.KTP, AttachmentSlot.KK),
             optionalAttachments = listOf(AttachmentSlot.PENDUKUNG_1),
         ),
     )
+
+    fun attachmentDisplay(serviceCode: String, slot: AttachmentSlot): Pair<String, String> = when {
+        serviceCode == "F.09" && slot == AttachmentSlot.KTP ->
+            "e-KTP Pemohon" to "Foto e-KTP pemohon / pelapor yang masih terbaca jelas."
+        serviceCode == "F.09" && slot == AttachmentSlot.KK ->
+            "Kartu Keluarga (KK) Almarhum / Almarhumah" to "Foto Kartu Keluarga almarhum/almarhumah yang masih terbaca jelas."
+        serviceCode == "F.09" && slot == AttachmentSlot.PENDUKUNG_1 ->
+            "Dokumen Pendukung" to "Opsional — contoh: Surat Keterangan Kematian dari Rumah Sakit, Puskesmas, atau Bidan."
+        serviceCode == "F.13" && slot == AttachmentSlot.KTP ->
+            "e-KTP Pemohon" to "Foto e-KTP pemohon yang mengajukan surat domisili."
+        else -> slot.label to slot.hint
+    }
+
+    fun serviceRequirements(service: ServiceDefinition): List<AttachmentRequirementDisplay> =
+        service.requiredAttachments.map { slot ->
+            val (label, hint) = attachmentDisplay(service.code, slot)
+            AttachmentRequirementDisplay(slot = slot, label = label, hint = hint, isRequired = true)
+        } + service.optionalAttachments.map { slot ->
+            val (label, hint) = attachmentDisplay(service.code, slot)
+            AttachmentRequirementDisplay(slot = slot, label = label, hint = hint, isRequired = false)
+        }
 
     fun serviceByCode(code: String): ServiceDefinition =
         SERVICES.firstOrNull { it.code == code } ?: SERVICES.first()
@@ -386,5 +432,31 @@ object AppConstants {
             parts.add("RT $rtVal / RW $rwVal")
         }
         return parts.joinToString(" ")
+    }
+
+    fun formatKtpAddress(
+        dusun: String,
+        rt: String,
+        rw: String,
+        desaKelurahan: String,
+        kecamatan: String,
+        kabKota: String,
+    ): String {
+        val d = dusun.trim()
+        val r1 = rt.trim()
+        val r2 = rw.trim()
+        val rtRw = when {
+            r1.isNotBlank() && r2.isNotBlank() -> "RT $r1 / RW $r2"
+            r1.isNotBlank() -> "RT $r1"
+            r2.isNotBlank() -> "RW $r2"
+            else -> ""
+        }
+        val line1 = listOf(d, rtRw).filter { it.isNotBlank() }.joinToString(" ")
+        val tail = listOf(
+            desaKelurahan.trim(),
+            kecamatan.trim(),
+            kabKota.trim(),
+        ).filter { it.isNotBlank() }
+        return (listOf(line1).filter { it.isNotBlank() } + tail).joinToString(", ")
     }
 }

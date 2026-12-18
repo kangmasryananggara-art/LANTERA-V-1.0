@@ -19,25 +19,60 @@ enum class AttachmentSlot(
     val label: String,
     val hint: String,
 ) {
-    PENGANTAR_RTRW(
-        slotId = "pengantar_rtrw",
-        label = "Surat Pengantar RT/RW",
-        hint = "Foto surat keterangan pengantar dari RT/RW setempat yang telah ditandatangani.",
-    ),
     KTP(
         slotId = "ktp",
-        label = "Foto e-KTP",
+        label = "e-KTP",
         hint = "Pastikan NIK, nama, dan alamat terbaca jelas tanpa buram.",
+    ),
+    KTP_ALM(
+        slotId = "ktp_alm",
+        label = "e-KTP Almarhum / Almarhumah",
+        hint = "Foto e-KTP milik almarhum/almarhumah yang masih terbaca jelas.",
+    ),
+    KTP_PIMPINAN(
+        slotId = "ktp_pimpinan",
+        label = "e-KTP Kepala / Pimpinan",
+        hint = "Foto e-KTP kepala sekolah, direktur, atau ketua lembaga/yayasan.",
     ),
     KK(
         slotId = "kk",
-        label = "Foto Kartu Keluarga (KK)",
+        label = "Kartu Keluarga (KK)",
         hint = "Foto seluruh halaman Kartu Keluarga yang masih berlaku.",
+    ),
+    BUKTI_DESIL(
+        slotId = "bukti_desil",
+        label = "Screenshot Keterangan Desil",
+        hint = "Tangkapan layar (screenshot) keterangan desil dari Cek Bansos / DTKS / operator.",
+    ),
+    SK_PENDIRIAN(
+        slotId = "sk_pendirian",
+        label = "SK / Akta Pendirian",
+        hint = "Foto SK atau Akta Pendirian Lembaga, Yayasan, Perusahaan, atau Sekolah.",
+    ),
+    AKTA_CERAI(
+        slotId = "akta_cerai",
+        label = "Akta Cerai / Akta Kematian / Keterangan Kematian",
+        hint = "Foto Akta Cerai Pengadilan Agama, Akta Kematian, atau Surat Keterangan Kematian pasangan.",
+    ),
+    KIA(
+        slotId = "kia",
+        label = "Kartu Identitas Anak (KIA)",
+        hint = "Foto Kartu Identitas Anak (KIA) milik anak / peserta didik.",
+    ),
+    BUKTI_PENGHASILAN(
+        slotId = "bukti_penghasilan",
+        label = "Bukti / Pernyataan Penghasilan",
+        hint = "Foto slip gaji, bukti penghasilan, atau surat pernyataan penghasilan.",
     ),
     KEGIATAN_USAHA(
         slotId = "kegiatan_usaha",
-        label = "Foto Kegiatan Usaha / Lokasi",
-        hint = "Foto tempat usaha, aktivitas usaha, atau gedung lembaga/sekolah.",
+        label = "Bukti Kegiatan Usaha",
+        hint = "Foto tempat usaha, etalase, atau aktivitas usaha yang sedang berjalan.",
+    ),
+    PENGANTAR_RTRW(
+        slotId = "pengantar_rtrw",
+        label = "Surat Pengantar RT / RW",
+        hint = "Foto surat pengantar resmi yang ditandatangani Ketua RT dan Ketua RW setempat.",
     ),
     SURAT_RS(
         slotId = "surat_rs",
@@ -60,6 +95,13 @@ enum class AttachmentSlot(
         fun fromId(id: String): AttachmentSlot? = entries.firstOrNull { it.slotId == id }
     }
 }
+
+data class AttachmentRequirementDisplay(
+    val slot: AttachmentSlot,
+    val label: String,
+    val hint: String,
+    val isRequired: Boolean,
+)
 
 data class ServiceDefinition(
     val code: String,
@@ -114,21 +156,21 @@ enum class SubmissionStatus(
     val order: Int,
 ) {
     MENUNGGU_RT(
-        "Menunggu Verifikasi RT",
-        "Menunggu RT",
-        "Permohonan diterima dan menunggu verifikasi Ketua RT setempat.",
+        "Verifikasi RT",
+        "Verifikasi RT",
+        "Permohonan diterima dan sedang dalam tahap verifikasi Ketua RT setempat.",
         0,
     ),
     MENUNGGU_RW(
-        "Menunggu Verifikasi RW",
-        "Menunggu RW",
-        "Telah diverifikasi Ketua RT. Menunggu verifikasi Ketua RW setempat.",
+        "Verifikasi RW",
+        "Verifikasi RW",
+        "Telah diverifikasi Ketua RT. Sedang dalam tahap verifikasi Ketua RW setempat.",
         1,
     ),
     MENUNGGU(
-        "Menunggu Verifikasi Admin",
-        "Siap Admin",
-        "Telah diverifikasi RT & RW. Menunggu pemeriksaan Admin Kelurahan.",
+        "Verifikasi Admin",
+        "Verifikasi Admin",
+        "Telah diverifikasi RT & RW. Sedang dalam tahap verifikasi Admin Kelurahan.",
         2,
     ),
     DIPROSES("Sedang Diproses", "Diproses", "Berkas diverifikasi Admin dan surat sedang dipersiapkan.", 3),

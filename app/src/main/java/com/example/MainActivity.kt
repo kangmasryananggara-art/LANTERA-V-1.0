@@ -2,6 +2,7 @@ package com.example
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
@@ -9,10 +10,14 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.filled.AssignmentTurnedIn
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Description
@@ -31,6 +36,9 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SupportAgent
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +51,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -58,6 +67,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
@@ -99,7 +110,6 @@ import com.example.ui.citizen.ServicePickerScreen
 import com.example.ui.citizen.SubmissionFormScreen
 import com.example.ui.components.InAppAlertBanner
 import com.example.ui.components.NotificationsBottomSheet
-import com.example.ui.components.StaffActivationDialog
 import com.example.ui.official.OfficialDashboardScreen
 import com.example.ui.official.OfficialFilter
 import com.example.ui.official.OfficialProfileScreen
@@ -126,7 +136,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             LanteraMekarsariTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    LanteraRootApp()
+                    LanteraRootApp(onExitApp = { finish() })
                 }
             }
         }
@@ -158,7 +168,7 @@ private sealed interface PendingAuthIntent {
 }
 
 @Composable
-private fun LanteraRootApp() {
+private fun LanteraRootApp(onExitApp: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
@@ -169,6 +179,7 @@ private fun LanteraRootApp() {
     var firebaseUser by remember { mutableStateOf(Firebase.auth.currentUser) }
     var resolvedSession by remember { mutableStateOf<ResolvedSession?>(null) }
     var showWelcomeDialog by rememberSaveable { mutableStateOf(true) }
+    var showExitConfirmDialog by remember { mutableStateOf(false) }
     var pendingAuthIntent by remember { mutableStateOf<PendingAuthIntent>(PendingAuthIntent.None) }
     var authAttemptNonce by remember { mutableIntStateOf(0) }
     var authLoading by remember { mutableStateOf(false) }
@@ -351,6 +362,9 @@ private fun LanteraRootApp() {
             (authLoading || pendingAuthIntent != PendingAuthIntent.None || !authError.isNullOrBlank()))
 
     if (keepAuthScreenVisible) {
+        BackHandler(enabled = !showWelcomeDialog && !showExitConfirmDialog) {
+            showExitConfirmDialog = true
+        }
         AuthScreen(
             isLoading = authLoading || (currentUser != null && session == null && authError.isNullOrBlank()),
             errorMessage = authError,
@@ -373,6 +387,9 @@ private fun LanteraRootApp() {
             onClearError = { authError = null },
         )
     } else if (session == null || session.user.uid != currentUser.uid) {
+        BackHandler(enabled = !showWelcomeDialog && !showExitConfirmDialog) {
+            showExitConfirmDialog = true
+        }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
         }
@@ -382,12 +399,8 @@ private fun LanteraRootApp() {
             AuthenticatedShell(
                 session = session,
                 credentialManager = credentialManager,
-                onRoleUpgraded = { newStaff ->
-                    resolvedSession = session.copy(
-                        role = newStaff.roleEnum(),
-                        staffRole = newStaff,
-                    )
-                },
+                isExitDialogVisible = showExitConfirmDialog,
+                onRequestExit = { showExitConfirmDialog = true },
             )
         }
     }
@@ -395,13 +408,78 @@ private fun LanteraRootApp() {
     if (showWelcomeDialog) {
         WelcomeIntroDialog(onDismiss = { showWelcomeDialog = false })
     }
+
+    if (showExitConfirmDialog) {
+        ExitAppConfirmationDialog(
+            onConfirmExit = {
+                showExitConfirmDialog = false
+                onExitApp()
+            },
+            onDismiss = { showExitConfirmDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun ExitAppConfirmationDialog(
+    onConfirmExit: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.ExitToApp,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(28.dp),
+            )
+        },
+        title = {
+            Text(
+                text = stringResource(R.string.exit_app_title),
+                style = MaterialTheme.typography.titleMedium,
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(R.string.exit_app_message),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirmExit,
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("exit_confirm_button"),
+            ) {
+                Text(stringResource(R.string.exit_app_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("exit_cancel_button"),
+            ) {
+                Text(stringResource(R.string.exit_app_cancel))
+            }
+        },
+        modifier = Modifier.testTag("exit_app_dialog"),
+    )
 }
 
 @Composable
 private fun AuthenticatedShell(
     session: ResolvedSession,
     credentialManager: CredentialManager,
-    onRoleUpgraded: (StaffRole) -> Unit,
+    isExitDialogVisible: Boolean,
+    onRequestExit: () -> Unit,
 ) {
     val uid = session.user.uid
     val scope = rememberCoroutineScope()
@@ -472,8 +550,6 @@ private fun AuthenticatedShell(
     var officialFilter by remember { mutableStateOf(OfficialFilter.PENDING) }
     var showNotificationsSheet by remember { mutableStateOf(false) }
     var showExportSheet by remember { mutableStateOf(false) }
-    var showStaffActivationDialog by remember { mutableStateOf(false) }
-    var staffActivationError by remember { mutableStateOf<String?>(null) }
 
     val handleSignOut: () -> Unit = {
         performSignOut(
@@ -503,6 +579,7 @@ private fun AuthenticatedShell(
                     onBack = {
                         activeFormCode = null
                         activeFormSubtype = ""
+                        showServicePicker = true
                     },
                     onSubmit = { service, subType, name, wa, nik, ling, rw, rt, purpose, data, atts, onOk ->
                         vm.submitApplication(service, subType, name, wa, nik, ling, rw, rt, purpose, data, atts, onOk)
@@ -512,6 +589,12 @@ private fun AuthenticatedShell(
                         activeFormSubtype = ""
                         showServicePicker = false
                         selectedTab = 1
+                    },
+                    onBackHome = {
+                        activeFormCode = null
+                        activeFormSubtype = ""
+                        showServicePicker = false
+                        selectedTab = 0
                     },
                 )
             }
@@ -530,7 +613,7 @@ private fun AuthenticatedShell(
             isWarga && showServicePicker -> {
                 ServicePickerScreen(
                     onSelectService = { svc, subtype ->
-                        showServicePicker = false
+                        showServicePicker = true
                         activeFormCode = svc.code
                         activeFormSubtype = subtype
                     },
@@ -618,6 +701,13 @@ private fun AuthenticatedShell(
                 )
             }
             else -> {
+                BackHandler(enabled = !showNotificationsSheet && !showExportSheet && !isExitDialogVisible) {
+                    if (selectedTab != 0) {
+                        selectedTab = 0
+                    } else {
+                        onRequestExit()
+                    }
+                }
                 val tabs = when {
                     session.isAdmin -> listOf(
                         NavTab("Beranda", Icons.Filled.Dashboard, Icons.Outlined.Dashboard),
@@ -752,10 +842,6 @@ private fun AuthenticatedShell(
                                     onSaveBiodata = { n, p, nik, bp, bd, g, r, m, o, l, rw, rt, ad ->
                                         vm.updateBiodata(n, p, nik, bp, bd, g, r, m, o, l, rw, rt, ad)
                                     },
-                                    onOpenStaffActivation = {
-                                        staffActivationError = null
-                                        showStaffActivationDialog = true
-                                    },
                                     onSignOut = handleSignOut,
                                 )
                             }
@@ -851,31 +937,6 @@ private fun AuthenticatedShell(
             submissions = submissions,
             onDismiss = { showExportSheet = false },
             onToast = { vm.emitToast(it) },
-        )
-    }
-
-    if (showStaffActivationDialog && isWarga) {
-        StaffActivationDialog(
-            isBusy = isBusy,
-            errorMessage = staffActivationError,
-            onSubmit = { username, password ->
-                staffActivationError = null
-                vm.claimOfficialInvite(
-                    username = username,
-                    password = password,
-                    onSuccess = { staff ->
-                        showStaffActivationDialog = false
-                        onRoleUpgraded(staff)
-                    },
-                    onError = { msg ->
-                        staffActivationError = msg
-                    },
-                )
-            },
-            onDismiss = {
-                showStaffActivationDialog = false
-                staffActivationError = null
-            },
         )
     }
 }

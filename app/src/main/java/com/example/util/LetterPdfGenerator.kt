@@ -402,6 +402,19 @@ object LetterPdfGenerator {
         y = drawWrapped(canvas, "        $intro", pBody, marginL, y, contentW.toInt())
         y += 14f
 
+        fun addressRows(
+            label: String,
+            detailLine: String = streetLine,
+            withPeriod: Boolean = false,
+        ): List<Pair<String, String>> {
+            val suffix = if (withPeriod) "${AppConstants.ADDRESS_SUFFIX}." else AppConstants.ADDRESS_SUFFIX
+            return if (detailLine.isBlank()) {
+                listOf(label to suffix)
+            } else {
+                listOf(label to detailLine, "" to suffix)
+            }
+        }
+
         when (sub.serviceCode) {
             "F.11" -> {
                 val alamatKtp = sub.field("alamat_ktp").ifBlank { fullAddress }
@@ -414,19 +427,13 @@ object LetterPdfGenerator {
                         "Agama" to sub.field("agama"),
                         "Status Perkawinan" to sub.field("status_perkawinan"),
                         "Pekerjaan" to sub.field("pekerjaan"),
-                        "Alamat" to alamatKtp,
-                        "Alamat Domisili" to streetLine,
-                        "" to "${AppConstants.ADDRESS_SUFFIX}.",
-                    )
+                        "Alamat KTP" to alamatKtp,
+                    ) + addressRows("Alamat Domisili", streetLine, withPeriod = true)
                 )
                 y += 10f
-                val lingInfo = listOfNotNull(
-                    sub.lingkungan.takeIf { it.isNotBlank() }?.let { "Lingkungan $it" },
-                    if (sub.rt.isNotBlank() && sub.rw.isNotBlank()) "RT ${sub.rt} / RW ${sub.rw}" else null,
-                ).joinToString(" ")
                 y = drawWrapped(
                     canvas,
-                    "        Bahwa orang tersebut menurut keterangan dari Ketua RT/RW setempat, benar saat ini tinggal/berdomisili di ${lingInfo.ifBlank { AppConstants.ADDRESS_SUFFIX }}.",
+                    formatDomicileResidenceStatement(sub),
                     pBody, marginL, y, contentW.toInt(),
                 )
                 y += 12f
@@ -443,9 +450,7 @@ object LetterPdfGenerator {
                                 "Nama Sekolah" to namaSekolah,
                                 "Kepala Sekolah" to sub.field("pimpinan"),
                                 "NPSN" to sub.field("npsn"),
-                                "Alamat" to streetLine,
-                                "" to AppConstants.ADDRESS_SUFFIX,
-                            )
+                            ) + addressRows("Alamat")
                         )
                         y += 10f
                         y = drawWrapped(
@@ -464,8 +469,7 @@ object LetterPdfGenerator {
                             add("Pimpinan / Direktur" to sub.field("pimpinan"))
                             add("Bidang Usaha" to sub.field("bidang_usaha"))
                             if (legalitas.isNotBlank()) add("No. Akta / NIB" to legalitas)
-                            add("Alamat" to streetLine)
-                            add("" to AppConstants.ADDRESS_SUFFIX)
+                            addAll(addressRows("Alamat"))
                         }
                         drawKeyValueRows(rows, boldKeys = setOf("Bidang Usaha"))
                         y += 10f
@@ -485,9 +489,7 @@ object LetterPdfGenerator {
                                 "Ketua" to sub.field("pimpinan"),
                                 "Sekretaris" to sub.field("sekretaris"),
                                 "Bendahara" to sub.field("bendahara"),
-                                "Alamat" to streetLine,
-                                "" to AppConstants.ADDRESS_SUFFIX,
-                            )
+                            ) + addressRows("Alamat")
                         )
                         y += 10f
                         y = drawWrapped(
@@ -676,9 +678,7 @@ object LetterPdfGenerator {
                     listOf(
                         "Nama Usaha" to sub.field("nama_usaha"),
                         "Bidang Usaha" to sub.field("bidang_usaha"),
-                        "Alamat Usaha" to streetLine,
-                        "" to AppConstants.ADDRESS_SUFFIX,
-                    ),
+                    ) + addressRows("Alamat Usaha"),
                     boldKeys = setOf("Bidang Usaha"),
                 )
                 y += 10f
@@ -714,47 +714,6 @@ object LetterPdfGenerator {
                     pBody, marginL, y, contentW.toInt(),
                 )
                 y += 12f
-                y = drawPurpose(canvas, pBody, pBodyBold, marginL, contentW.toInt(), y, sub.purpose)
-            }
-
-            "F.08" -> {
-                drawKeyValueRows(
-                    listOf(
-                        "Nama (Pelapor)" to sub.applicantName,
-                        "NIK" to sub.nik,
-                        "Tempat/Tgl. Lahir" to ttl,
-                        "Jenis Kelamin" to sub.field("jenis_kelamin"),
-                        "Agama" to sub.field("agama"),
-                        "Pekerjaan" to sub.field("pekerjaan"),
-                        "Alamat" to streetLine,
-                        "" to "${AppConstants.ADDRESS_SUFFIX}.",
-                    )
-                )
-                y += 8f
-                y = drawWrapped(
-                    canvas,
-                    "        Berdasarkan surat pengantar RT/RW setempat dan pernyataan pelapor, menerangkan bahwa seseorang dengan identitas berikut ini :",
-                    pBody, marginL, y, contentW.toInt(),
-                )
-                y += 8f
-                val ghoibNik = sub.field("ghoib_nik")
-                drawKeyValueRows(
-                    buildList {
-                        add("Nama" to sub.field("ghoib_nama"))
-                        if (ghoibNik.isNotBlank()) add("NIK" to ghoibNik)
-                        add("Tempat/Tgl. Lahir" to sub.field("ghoib_ttl"))
-                        add("Hubungan" to sub.field("ghoib_hubungan"))
-                        add("Alamat Terakhir" to sub.field("ghoib_alamat"))
-                    }
-                )
-                y += 8f
-                val sejak = sub.field("ghoib_sejak").ifBlank { "-" }
-                y = drawWrapped(
-                    canvas,
-                    "        Benar sampai dengan dikeluarkannya surat keterangan ini tidak diketahui keberadaannya (GHOIB) sejak $sejak.",
-                    pBody, marginL, y, contentW.toInt(),
-                )
-                y += 10f
                 y = drawPurpose(canvas, pBody, pBodyBold, marginL, contentW.toInt(), y, sub.purpose)
             }
 
@@ -823,6 +782,16 @@ object LetterPdfGenerator {
         // Subtle tracking footer
         val pFoot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.DKGRAY; textSize = 7.5f }
         canvas.drawText("Kode Layanan: ${sub.trackingCode} | ${sub.serviceCode} | LANTERA MEKARSARI", marginL, F4_HEIGHT - 22f, pFoot)
+    }
+
+    fun formatDomicileResidenceStatement(sub: LetterSubmission): String {
+        val fullAddress = AppConstants.formatFullAddress(
+            sub.field("alamat_detail"),
+            sub.rt,
+            sub.rw,
+            sub.lingkungan,
+        )
+        return "        Bahwa orang tersebut menurut keterangan dari Ketua RT/RW setempat, benar saat ini tinggal/berdomisili di $fullAddress."
     }
 
     fun formatPurposeText(purpose: String): String {

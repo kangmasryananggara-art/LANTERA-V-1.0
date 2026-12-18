@@ -135,7 +135,7 @@
         "trackingCode": { "type": "string", "description": "Human-readable tracking code." },
         "serviceCode": {
           "type": "string",
-          "enum": ["F.07", "F.08", "F.09", "F.11", "F.13", "F.19", "F.20", "F.22", "F.23", "F.24", "F.27", "F.28", "F.38"]
+          "enum": ["F.07", "F.09", "F.11", "F.13", "F.19", "F.20", "F.22", "F.23", "F.24", "F.27", "F.28", "F.38"]
         },
         "serviceName": { "type": "string" },
         "domicileSubtype": { "type": "string" },
@@ -191,7 +191,11 @@
         "userId": { "type": "string", "description": "Denormalized owner UID matching parent submission." },
         "slotId": {
           "type": "string",
-          "enum": ["pengantar_rtrw", "ktp", "kk", "kegiatan_usaha", "surat_rs", "pendukung_1", "pendukung_2"]
+          "enum": [
+            "ktp", "ktp_alm", "ktp_pimpinan", "kk", "bukti_desil",
+            "sk_pendirian", "akta_cerai", "kia", "bukti_penghasilan",
+            "kegiatan_usaha", "pengantar_rtrw", "surat_rs", "pendukung_1", "pendukung_2"
+          ]
         },
         "label": { "type": "string" },
         "mimeType": { "type": "string" },

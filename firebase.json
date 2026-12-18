@@ -1,7 +1,7 @@
 {
   "firestore": [
     {
-      "database": "ai-studio-android-lanteram-6091b4cf-80c5-45f5-93b5-7213d711a45c",
+      "database": "ai-studio-android-lanteran-95984b19-ec9c-49cc-a3d0-b30fb019a817",
       "rules": "firestore.rules"
     }
   ],

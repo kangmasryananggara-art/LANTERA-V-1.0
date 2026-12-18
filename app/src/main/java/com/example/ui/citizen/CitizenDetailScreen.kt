@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -60,9 +59,9 @@ import com.example.data.model.SubmissionAttachment
 import com.example.data.model.SubmissionStatus
 import com.example.ui.components.ErrorStateCard
 import com.example.ui.components.ImageZoomDialog
+import com.example.ui.components.RealTimeStatusHistoryCard
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.VerificationProgressCard
-import com.example.ui.components.statusColors
 import com.example.ui.theme.LanteraTheme
 import com.example.util.FormatUtils
 import com.example.util.ImageUtils
@@ -95,7 +94,6 @@ fun CitizenDetailScreen(
     }
 
     val status = submission.statusEnum()
-    val history = remember(submission.statusHistory) { submission.parsedHistory() }
 
     Scaffold(
         topBar = {
@@ -178,42 +176,7 @@ fun CitizenDetailScreen(
 
                 VerificationProgressCard(submission = submission)
 
-                // Vertical timeline of status history
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Riwayat Progres Status", style = MaterialTheme.typography.titleMedium)
-                        history.forEachIndexed { idx, entry ->
-                            val st = SubmissionStatus.fromRaw(entry.status)
-                            val (fg, _) = statusColors(st)
-                            Row(Modifier.fillMaxWidth()) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(24.dp)) {
-                                    Box(Modifier.size(12.dp).clip(CircleShape).background(fg))
-                                    if (idx < history.lastIndex) {
-                                        Box(Modifier.width(2.dp).height(44.dp).background(MaterialTheme.colorScheme.outlineVariant))
-                                    }
-                                }
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f).padding(bottom = if (idx < history.lastIndex) 12.dp else 0.dp)) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                        Text(st.label, style = MaterialTheme.typography.titleSmall, color = fg, modifier = Modifier.weight(1f))
-                                        Text(FormatUtils.formatDateTime(entry.timestampMillis), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    if (entry.note.isNotBlank()) {
-                                        Text(entry.note, style = MaterialTheme.typography.bodySmall)
-                                    }
-                                    if (entry.actorName.isNotBlank()) {
-                                        Text("Oleh: ${entry.actorName}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                RealTimeStatusHistoryCard(submission = submission)
 
                 // Submitted data
                 Surface(
@@ -227,14 +190,17 @@ fun CitizenDetailScreen(
                         DetailPair("Nama Pemohon", submission.applicantName)
                         if (submission.nik.isNotBlank()) DetailPair("NIK", submission.nik)
                         DetailPair("No. WhatsApp", submission.applicantWhatsapp)
+                        submission.field("alamat_ktp").takeIf { it.isNotBlank() }?.let { ktpAddr ->
+                            DetailPair("Alamat KTP", ktpAddr)
+                        }
                         DetailPair(
-                            "Alamat",
+                            "Alamat Domisili",
                             AppConstants.formatFullAddress(submission.field("alamat_detail"), submission.rt, submission.rw, submission.lingkungan),
                         )
                         if (submission.domicileSubtype.isNotBlank()) DetailPair("Jenis Domisili", submission.domicileSubtype)
                         if (submission.purpose.isNotBlank()) DetailPair("Keperluan", submission.purpose)
                         val visibleFormEntries = submission.formData.entries
-                            .filter { it.key !in AppConstants.INTERNAL_FORM_KEYS && it.value.isNotBlank() }
+                            .filter { it.key !in AppConstants.INTERNAL_FORM_KEYS && it.key != "alamat_ktp" && it.value.isNotBlank() }
                         if (visibleFormEntries.isNotEmpty()) {
                             HorizontalDivider(Modifier.padding(vertical = 4.dp))
                             visibleFormEntries.forEach { (k, v) ->

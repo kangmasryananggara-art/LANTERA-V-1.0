@@ -33,11 +33,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AttachMoney
 import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.Business
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -48,7 +50,6 @@ import androidx.compose.material.icons.outlined.HomeWork
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PersonOff
-import androidx.compose.material.icons.outlined.PersonSearch
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.WorkOff
@@ -84,7 +85,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -124,7 +129,6 @@ fun Modifier.lanternRaysBackdrop(rayColor: Color): Modifier = drawBehind {
 
 fun serviceIconFor(code: String): ImageVector = when (code) {
     "F.07" -> Icons.Outlined.HealthAndSafety
-    "F.08" -> Icons.Outlined.PersonSearch
     "F.09" -> Icons.Outlined.PersonOff
     "F.11" -> Icons.Outlined.Home
     "F.13" -> Icons.Outlined.AccountBalance
@@ -134,7 +138,7 @@ fun serviceIconFor(code: String): ImageVector = when (code) {
     "F.23" -> Icons.Outlined.AttachMoney
     "F.24" -> Icons.Outlined.Storefront
     "F.27" -> Icons.Outlined.HomeWork
-    "F.28" -> Icons.Outlined.Storefront
+    "F.28" -> Icons.Outlined.Business
     "F.38" -> Icons.Outlined.WorkOff
     else -> Icons.Outlined.Description
 }
@@ -319,7 +323,7 @@ fun AddressCascadeSection(
         ) {
             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Text(
-                    "Wilayah otomatis di surat:",
+                    "Output Alamat Domisili di surat:",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -330,6 +334,199 @@ fun AddressCascadeSection(
                 )
             }
         }
+    }
+}
+
+@Composable
+fun KtpAddressSection(
+    dusun: String,
+    rt: String,
+    rw: String,
+    desaKelurahan: String,
+    kecamatan: String,
+    kabKota: String,
+    onDusunChange: (String) -> Unit,
+    onRtChange: (String) -> Unit,
+    onRwChange: (String) -> Unit,
+    onDesaKelurahanChange: (String) -> Unit,
+    onKecamatanChange: (String) -> Unit,
+    onKabKotaChange: (String) -> Unit,
+    required: Boolean,
+    emptyPreviewHint: String,
+    modifier: Modifier = Modifier,
+) {
+    val combined = AppConstants.formatKtpAddress(
+        dusun = dusun,
+        rt = rt,
+        rw = rw,
+        desaKelurahan = desaKelurahan,
+        kecamatan = kecamatan,
+        kabKota = kabKota,
+    )
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = if (required) "Alamat KTP *" else "Alamat KTP",
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = if (required) {
+                    "Isi kolom terpisah sesuai e-KTP; output di surat digabung otomatis."
+                } else {
+                    "Isi kolom terpisah sesuai e-KTP, atau kosongkan jika sama dengan domisili."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.45f),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Bottom,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    KtpAddressCompactField(
+                        label = "Dusun/Lingkungan",
+                        value = dusun,
+                        placeholder = "Cimenyan I",
+                        imeAction = ImeAction.Next,
+                        onValueChange = onDusunChange,
+                        modifier = Modifier.weight(1.7f),
+                        testTag = "input_ktp_dusun",
+                    )
+                    KtpAddressCompactField(
+                        label = "RT",
+                        value = rt,
+                        placeholder = "001",
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Next,
+                        onValueChange = { onRtChange(it.take(5)) },
+                        modifier = Modifier.weight(0.65f),
+                        testTag = "input_ktp_rt",
+                    )
+                    KtpAddressCompactField(
+                        label = "RW",
+                        value = rw,
+                        placeholder = "002",
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Next,
+                        onValueChange = { onRwChange(it.take(5)) },
+                        modifier = Modifier.weight(0.65f),
+                        testTag = "input_ktp_rw",
+                    )
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.Bottom,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    KtpAddressCompactField(
+                        label = "Desa/Kelurahan",
+                        value = desaKelurahan,
+                        placeholder = "Mekarsari",
+                        imeAction = ImeAction.Next,
+                        onValueChange = onDesaKelurahanChange,
+                        modifier = Modifier.weight(1.05f),
+                        testTag = "input_ktp_desa",
+                    )
+                    KtpAddressCompactField(
+                        label = "Kecamatan",
+                        value = kecamatan,
+                        placeholder = "Banjar",
+                        imeAction = ImeAction.Next,
+                        onValueChange = onKecamatanChange,
+                        modifier = Modifier.weight(0.9f),
+                        testTag = "input_ktp_kecamatan",
+                    )
+                    KtpAddressCompactField(
+                        label = "Kabupaten/Kota",
+                        value = kabKota,
+                        placeholder = "Kota Banjar",
+                        imeAction = ImeAction.Done,
+                        onValueChange = onKabKotaChange,
+                        modifier = Modifier.weight(1.05f),
+                        testTag = "input_ktp_kabkota",
+                    )
+                }
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        Text(
+                            "Output Alamat KTP di surat:",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = combined.ifBlank { emptyPreviewHint },
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontWeight = if (combined.isNotBlank()) FontWeight.Medium else FontWeight.Normal,
+                            ),
+                            color = if (combined.isNotBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KtpAddressCompactField(
+    label: String,
+    value: String,
+    placeholder: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    imeAction: ImeAction = ImeAction.Next,
+    testTag: String,
+) {
+    Column(modifier = modifier) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(4.dp))
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            placeholder = {
+                Text(
+                    text = placeholder,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyMedium,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = keyboardType,
+                capitalization = if (keyboardType == KeyboardType.Number) KeyboardCapitalization.None else KeyboardCapitalization.Words,
+                imeAction = imeAction,
+            ),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(testTag),
+        )
     }
 }
 

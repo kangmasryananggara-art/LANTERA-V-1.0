@@ -133,6 +133,15 @@ test("Warga submits at MENUNGGU_RT, cannot bypass RT/RW, cannot self-assign staf
   await assertFails(dbA.collection("officialInvites").get());
   await assertFails(dbA.collection("submissions").doc("sub_bad").set(validSubmissionPayload(WARGA_A, { status: "MENUNGGU" })));
   await assertFails(dbA.collection("submissions").doc("sub_bad2").set(validSubmissionPayload(WARGA_A, { rtVerified: true })));
+  await assertFails(dbA.collection("submissions").doc("sub_f08").set(validSubmissionPayload(WARGA_A, { serviceCode: "F.08" })));
+  await assertSucceeds(dbA.collection("submissions").doc("sub_1").collection("attachments").doc("pengantar_rtrw").set({
+    userId: WARGA_A, slotId: "pengantar_rtrw", label: "Surat Pengantar RT / RW", mimeType: "image/jpeg",
+    base64Data: "0123456789abcdef0123", createdAt: new Date(Date.now() - 1000),
+  }));
+  await assertFails(dbA.collection("submissions").doc("sub_1").collection("attachments").doc("slot_tidak_valid").set({
+    userId: WARGA_A, slotId: "slot_tidak_valid", label: "Invalid", mimeType: "image/jpeg",
+    base64Data: "0123456789abcdef0123", createdAt: new Date(Date.now() - 1000),
+  }));
   await assertFails(dbA.collection("submissions").doc("sub_1").update({ status: "MENUNGGU_RW", rtVerified: true, rtStatementAccepted: true, updatedAt: new Date(Date.now() - 500) }));
   await assertFails(dbA.collection("staffRoles").doc(WARGA_A).set({
     userId: WARGA_A, email: "a@gmail.com", role: "rt", kodeWilayah: "RW01-RT02",

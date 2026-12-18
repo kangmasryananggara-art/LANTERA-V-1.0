@@ -1,5 +1,10 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -178,9 +183,18 @@ fun VerificationProgressCard(
             shortLabel = "Admin",
             title = "4. Admin Kelurahan Mekarsari",
             subtitle = when (adminState) {
-                StepState.DONE -> status.label
-                StepState.REJECTED -> "Ditolak oleh Admin Kelurahan"
-                StepState.ACTIVE -> status.label
+                StepState.DONE -> buildString {
+                    append(status.label)
+                    submission.updatedAt?.let { append(" • ${FormatUtils.formatDateTime(it)}") }
+                }
+                StepState.REJECTED -> buildString {
+                    append("Ditolak oleh Admin Kelurahan")
+                    submission.updatedAt?.let { append(" • ${FormatUtils.formatDateTime(it)}") }
+                }
+                StepState.ACTIVE -> buildString {
+                    append(status.label)
+                    submission.updatedAt?.let { append(" • ${FormatUtils.formatDateTime(it)}") }
+                }
                 StepState.UPCOMING -> "Menunggu verifikasi RT & RW selesai"
             },
             note = submission.adminNote.takeIf { it.isNotBlank() && (adminState == StepState.DONE || adminState == StepState.REJECTED || adminState == StepState.ACTIVE) },
@@ -213,12 +227,17 @@ fun VerificationProgressCard(
                 Column(Modifier.weight(1f)) {
                     Text("Tahapan Verifikasi Berjenjang", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Warga → Ketua RT → Ketua RW → Admin Kelurahan",
+                        buildString {
+                            append("Warga → Ketua RT → Ketua RW → Admin")
+                            submission.updatedAt?.let { append(" • Update ${FormatUtils.formatDateTime(it)}") }
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                LiveSyncPill()
                 if (submission.bypassedByAdmin) {
+                    Spacer(Modifier.width(6.dp))
                     Surface(
                         color = MaterialTheme.colorScheme.tertiaryContainer,
                         shape = RoundedCornerShape(999.dp),
@@ -373,6 +392,174 @@ fun VerificationProgressCard(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LiveSyncPill(
+    label: String = "Real-Time",
+    modifier: Modifier = Modifier,
+) {
+    val ext = LanteraTheme.extended
+    val transition = rememberInfiniteTransition(label = "live_dot")
+    val dotAlpha by transition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "live_dot_alpha",
+    )
+    Surface(
+        color = ext.approvedContainer,
+        shape = RoundedCornerShape(999.dp),
+        modifier = modifier,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(ext.approved.copy(alpha = dotAlpha)),
+            )
+            Spacer(Modifier.width(5.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = ext.approved,
+            )
+        }
+    }
+}
+
+@Composable
+fun RealTimeStatusHistoryCard(
+    submission: LetterSubmission,
+    modifier: Modifier = Modifier,
+    title: String = "Log Status Tahapan Verifikasi",
+) {
+    val ext = LanteraTheme.extended
+    val history = submission.parsedHistory()
+
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier.fillMaxWidth().testTag("realtime_status_history_card"),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        submission.updatedAt?.let { "Sinkronisasi terakhir: ${FormatUtils.formatDateTime(it)}" }
+                            ?: "Pembaruan status otomatis tersinkronisasi",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                LiveSyncPill()
+            }
+
+            if (history.isEmpty()) {
+                Text(
+                    "Belum ada log perubahan status.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                history.forEachIndexed { idx, entry ->
+                    val st = SubmissionStatus.fromRaw(entry.status)
+                    val isLatest = idx == 0
+                    val roleLabel = when (entry.actorRole.lowercase()) {
+                        "rt" -> "Ketua RT"
+                        "rw" -> "Ketua RW"
+                        "admin" -> "Admin"
+                        "warga" -> "Warga"
+                        else -> entry.actorRole
+                    }
+                    val timeLabel = when {
+                        entry.timestampMillis > 0L -> FormatUtils.formatDateTime(entry.timestampMillis)
+                        isLatest && submission.updatedAt != null -> FormatUtils.formatDateTime(submission.updatedAt)
+                        submission.createdAt != null -> FormatUtils.formatDateTime(submission.createdAt)
+                        else -> "Baru saja"
+                    }
+                    Surface(
+                        color = if (isLatest) MaterialTheme.colorScheme.surfaceContainerLow else Color.Transparent,
+                        shape = RoundedCornerShape(12.dp),
+                        border = if (isLatest) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = if (isLatest) 10.dp else 4.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.padding(top = 5.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isLatest) ext.approved else MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)),
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(
+                                        text = st.label,
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Text(
+                                        text = timeLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (entry.note.isNotBlank()) {
+                                    Text(
+                                        text = entry.note,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                                if (entry.actorName.isNotBlank() || roleLabel.isNotBlank()) {
+                                    Text(
+                                        text = listOfNotNull(
+                                            entry.actorName.takeIf { it.isNotBlank() },
+                                            roleLabel.takeIf { it.isNotBlank() }?.let { "($it)" },
+                                        ).joinToString(" "),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (idx < history.lastIndex && !isLatest) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                     }
                 }
             }

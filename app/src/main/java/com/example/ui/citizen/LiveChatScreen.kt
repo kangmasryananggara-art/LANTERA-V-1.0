@@ -145,8 +145,8 @@ fun LiveChatScreen(
                             modifier = Modifier.size(38.dp),
                         ) {
                             Image(
-                                painter = painterResource(R.drawable.logo_lantera),
-                                contentDescription = null,
+                                painter = painterResource(R.drawable.logo_kota_banjar_app),
+                                contentDescription = "Logo Kota Banjar",
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier.padding(6.dp),
                             )

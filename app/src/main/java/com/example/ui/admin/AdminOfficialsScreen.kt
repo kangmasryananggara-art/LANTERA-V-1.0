@@ -441,7 +441,7 @@ fun AdminOfficialsScreen(
                             onRemindWhatsApp = {
                                 val roleTitle = if (off.role.equals("rw", true)) "Ketua RW" else "Ketua RT"
                                 val msg = "Yth. Bapak/Ibu ${off.name} (${off.jabatan}), " +
-                                    "mohon segera login ke aplikasi LANTERA MEKARSARI pada tab Petugas ${if (off.role.equals("rw", true)) "RW" else "RT"} " +
+                                    "mohon segera login ke aplikasi LANTERA MEKARSARI pada tab Ketua ${if (off.role.equals("rw", true)) "RW" else "RT"} " +
                                     "menggunakan Username: ${off.credentialUsername.ifBlank { off.kodeWilayah }} dan sandi yang telah diberikan Admin Kelurahan. " +
                                     "Terima kasih."
                                 FormatUtils.openWhatsApp(context, off.phone, msg)

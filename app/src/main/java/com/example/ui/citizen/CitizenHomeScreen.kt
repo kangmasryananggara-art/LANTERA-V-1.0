@@ -119,7 +119,7 @@ fun CitizenHomeScreen(
                             modifier = Modifier.size(48.dp),
                         ) {
                             Image(
-                                painter = painterResource(R.drawable.logo_lantera),
+                                painter = painterResource(R.drawable.logo_kota_banjar_app),
                                 contentDescription = stringResource(R.string.auth_logo_lantera_desc),
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier.padding(6.dp),

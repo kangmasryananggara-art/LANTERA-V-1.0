@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -109,10 +108,10 @@ import com.example.ui.components.AddressCascadeSection
 import com.example.ui.components.ErrorStateCard
 import com.example.ui.components.ImageZoomDialog
 import com.example.ui.components.LanteraDatePickerField
+import com.example.ui.components.RealTimeStatusHistoryCard
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.TtlSplitField
 import com.example.ui.components.VerificationProgressCard
-import com.example.ui.components.statusColors
 import com.example.ui.theme.LanteraTheme
 import com.example.util.ExcelExporter
 import com.example.util.FormatUtils
@@ -216,7 +215,6 @@ fun AdminSubmissionDetailScreen(
     }
 
     val canPrint = submission.status == SubmissionStatus.DISETUJUI.name || submission.status == SubmissionStatus.SELESAI.name
-    val history = remember(submission.statusHistory) { submission.parsedHistory() }
 
     fun buildAndOpenPdfPreview(autoPrint: Boolean = false) {
         scope.launch {
@@ -361,7 +359,7 @@ fun AdminSubmissionDetailScreen(
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(
-                                        "Menunggu Verifikasi RT / RW",
+                                        "Tahap Verifikasi RT / RW",
                                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
@@ -485,7 +483,7 @@ fun AdminSubmissionDetailScreen(
                             )
                         }
                         Text(
-                            "Alur berurutan: Menunggu RT → Menunggu RW → Siap Admin → Diproses → Disetujui → Selesai",
+                            "Alur berurutan: Verifikasi RT → Verifikasi RW → Verifikasi Admin → Diproses → Disetujui → Selesai",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -675,7 +673,10 @@ fun AdminSubmissionDetailScreen(
                             OutlinedTextField(value = editPurpose, onValueChange = { editPurpose = it }, label = { Text("Keperluan") }, minLines = 2, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
                             HorizontalDivider()
                             editFormFields.keys.filter { it !in AppConstants.INTERNAL_FORM_KEYS }.sorted().forEach { key ->
-                                val fieldLabel = key.replace("_", " ").replaceFirstChar { c -> c.uppercase() }
+                                val fieldLabel = when (key) {
+                                    "alamat_ktp" -> "Alamat KTP"
+                                    else -> key.replace("_", " ").replaceFirstChar { c -> c.uppercase() }
+                                }
                                 when (key) {
                                     "tanggal_lahir", "anak_tanggal_lahir" -> {
                                         LanteraDatePickerField(
@@ -687,14 +688,14 @@ fun AdminSubmissionDetailScreen(
                                             modifier = Modifier.fillMaxWidth(),
                                         )
                                     }
-                                    "alm_ttl", "ghoib_ttl" -> {
+                                    "alm_ttl" -> {
                                         TtlSplitField(
-                                            placeLabel = if (key == "alm_ttl") "Tempat Lahir Alm." else "Tempat Lahir",
-                                            dateLabel = if (key == "alm_ttl") "Tgl. Lahir Alm." else "Tgl. Lahir",
+                                            placeLabel = "Tempat Lahir Alm.",
+                                            dateLabel = "Tgl. Lahir Alm.",
                                             combinedValue = editFormFields[key].orEmpty(),
                                             onCombinedChange = { editFormFields[key] = it },
                                             dialogTitle = fieldLabel,
-                                            defaultYear = if (key == "alm_ttl") 1960 else 1985,
+                                            defaultYear = 1960,
                                         )
                                     }
                                     else -> {
@@ -718,10 +719,13 @@ fun AdminSubmissionDetailScreen(
                             AdminDetailPair("Nama Pemohon", submission.applicantName)
                             AdminDetailPair("No. WhatsApp", submission.applicantWhatsapp)
                             if (submission.nik.isNotBlank()) AdminDetailPair("NIK", submission.nik)
-                            AdminDetailPair("Alamat", AppConstants.formatFullAddress(submission.field("alamat_detail"), submission.rt, submission.rw, submission.lingkungan))
+                            submission.field("alamat_ktp").takeIf { it.isNotBlank() }?.let { ktpAddr ->
+                                AdminDetailPair("Alamat KTP", ktpAddr)
+                            }
+                            AdminDetailPair("Alamat Domisili", AppConstants.formatFullAddress(submission.field("alamat_detail"), submission.rt, submission.rw, submission.lingkungan))
                             if (submission.purpose.isNotBlank()) AdminDetailPair("Keperluan", submission.purpose)
                             val visibleFormEntries = submission.formData.entries
-                                .filter { it.key !in AppConstants.INTERNAL_FORM_KEYS && it.value.isNotBlank() }
+                                .filter { it.key !in AppConstants.INTERNAL_FORM_KEYS && it.key != "alamat_ktp" && it.value.isNotBlank() }
                             if (visibleFormEntries.isNotEmpty()) {
                                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
                                 visibleFormEntries.forEach { (k, v) ->
@@ -771,35 +775,7 @@ fun AdminSubmissionDetailScreen(
                     }
                 }
 
-                // Audit history timeline
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Log Riwayat Status", style = MaterialTheme.typography.titleMedium)
-                        history.forEachIndexed { idx, entry ->
-                            val st = SubmissionStatus.fromRaw(entry.status)
-                            val (fg, _) = statusColors(st)
-                            Row(Modifier.fillMaxWidth()) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(20.dp)) {
-                                    Box(Modifier.size(10.dp).clip(CircleShape).background(fg))
-                                    if (idx < history.lastIndex) {
-                                        Box(Modifier.width(2.dp).height(38.dp).background(MaterialTheme.colorScheme.outlineVariant))
-                                    }
-                                }
-                                Spacer(Modifier.width(8.dp))
-                                Column(Modifier.weight(1f).padding(bottom = 8.dp)) {
-                                    Text("${st.label} • ${FormatUtils.formatDateTime(entry.timestampMillis)}", style = MaterialTheme.typography.labelMedium, color = fg)
-                                    if (entry.note.isNotBlank()) Text(entry.note, style = MaterialTheme.typography.bodySmall)
-                                    if (entry.actorName.isNotBlank()) Text("Oleh: ${entry.actorName}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-                    }
-                }
+                RealTimeStatusHistoryCard(submission = submission)
             }
         }
     }

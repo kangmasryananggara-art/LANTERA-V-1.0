@@ -10,21 +10,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,6 +46,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,6 +57,7 @@ import com.example.data.model.ServiceCategory
 import com.example.data.model.ServiceDefinition
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.serviceIconFor
+import com.example.ui.theme.LanteraTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -113,13 +117,13 @@ fun ServicePickerScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 720.dp)
+                    .widthIn(max = 760.dp)
                     .padding(top = 8.dp),
             ) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Cari surat (SKU, Domisili, SKTM, F.24...)") },
+                    placeholder = { Text("Cari surat (Domisili, SKU, SKTM, Kematian...)") },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     trailingIcon = {
                         if (query.isNotEmpty()) {
@@ -155,7 +159,7 @@ fun ServicePickerScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .widthIn(max = 720.dp)
+                        .widthIn(max = 760.dp)
                         .padding(16.dp),
                 ) {
                     EmptyStateCard(
@@ -169,27 +173,23 @@ fun ServicePickerScreen(
                     )
                 }
             } else {
-                LazyColumn(
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 158.dp),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 760.dp),
                 ) {
                     items(filteredServices, key = { it.code }) { svc ->
-                        Box(Modifier.fillMaxWidth().widthIn(max = 720.dp)) {
-                            ServicePickerCard(
-                                service = svc,
-                                onClick = {
-                                    val defaultSub = when (svc.code) {
-                                        "F.11" -> "Penduduk"
-                                        "F.13" -> "Lembaga"
-                                        "F.28" -> "Perusahaan"
-                                        else -> ""
-                                    }
-                                    onSelectService(svc, defaultSub)
-                                },
-                            )
-                        }
+                        ServicePickerSquareCard(
+                            service = svc,
+                            onClick = {
+                                val defaultSub = if (svc.code == "F.13") "Lembaga" else ""
+                                onSelectService(svc, defaultSub)
+                            },
+                        )
                     }
                 }
             }
@@ -198,73 +198,89 @@ fun ServicePickerScreen(
 }
 
 @Composable
-private fun ServicePickerCard(
+private fun ServicePickerSquareCard(
     service: ServiceDefinition,
     onClick: () -> Unit,
 ) {
+    val ext = LanteraTheme.extended
+    val cs = MaterialTheme.colorScheme
+    val (accentFg, accentBg) = when (service.category) {
+        ServiceCategory.DOMISILI -> cs.primary to cs.primaryContainer
+        ServiceCategory.KEPENDUDUKAN -> cs.tertiary to cs.tertiaryContainer
+        ServiceCategory.EKONOMI -> ext.processing to ext.processingContainer
+        ServiceCategory.SOSIAL -> ext.approved to ext.approvedContainer
+        ServiceCategory.ALL -> cs.primary to cs.primaryContainer
+    }
+
     Surface(
-        color = MaterialTheme.colorScheme.surface,
+        color = cs.surface,
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(1.dp, cs.outlineVariant),
+        shadowElevation = 1.dp,
         modifier = Modifier
             .fillMaxWidth()
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
             .testTag("service_card_${service.code.replace(".", "_")}"),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(14.dp),
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Surface(
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.size(48.dp),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = serviceIconFor(service.code),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
                 Surface(
-                    color = MaterialTheme.colorScheme.tertiaryContainer,
-                    shape = RoundedCornerShape(6.dp),
+                    color = accentBg.copy(alpha = 0.78f),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.size(38.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = serviceIconFor(service.code),
+                            contentDescription = null,
+                            tint = accentFg,
+                            modifier = Modifier.size(21.dp),
+                        )
+                    }
+                }
+                Surface(
+                    color = accentBg,
+                    shape = RoundedCornerShape(8.dp),
                 ) {
                     Text(
                         text = service.code,
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        color = accentFg,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
-                Spacer(Modifier.height(4.dp))
+            }
+
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Text(
                     text = service.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = cs.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(2.dp))
                 Text(
                     text = service.description,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
+                    color = cs.onSurfaceVariant,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(Modifier.width(6.dp))
-            Icon(
-                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                contentDescription = "Ajukan ${service.shortTitle}",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }

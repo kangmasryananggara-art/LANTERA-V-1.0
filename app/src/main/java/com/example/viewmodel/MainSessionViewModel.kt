@@ -235,7 +235,7 @@ class MainSessionViewModel(
             val title = when {
                 role == AppRole.RT -> "Verifikasi Baru RT • ${sub.serviceCode}"
                 role == AppRole.RW -> "Verifikasi Baru RW • ${sub.serviceCode}"
-                role == AppRole.ADMIN && newStatus == SubmissionStatus.MENUNGGU -> "Siap Diverifikasi Admin • ${sub.serviceCode}"
+                role == AppRole.ADMIN && newStatus == SubmissionStatus.MENUNGGU -> "Verifikasi Admin • ${sub.serviceCode}"
                 role == AppRole.ADMIN && oldStatus == null -> "Pengajuan Baru • ${sub.serviceCode}"
                 else -> "Status Diperbarui • ${newStatus.shortLabel}"
             }
@@ -598,7 +598,7 @@ class MainSessionViewModel(
                 _toast.tryEmit(msg)
                 onDone()
             }.onFailure { err ->
-                _toast.tryEmit(friendlyErrorMessage(err, "Gagal menyimpan data petugas RT/RW."))
+                _toast.tryEmit(friendlyErrorMessage(err, "Gagal menyimpan data Ketua RT/RW."))
             }
         }
     }
@@ -617,7 +617,7 @@ class MainSessionViewModel(
                 _toast.tryEmit("Akun ${targetUser.email} ditautkan ke ${official.jabatan}.")
                 onDone()
             }.onFailure { err ->
-                _toast.tryEmit(friendlyErrorMessage(err, "Gagal menautkan akun petugas."))
+                _toast.tryEmit(friendlyErrorMessage(err, "Gagal menautkan akun Ketua RT/RW."))
             }
         }
     }
@@ -631,7 +631,7 @@ class MainSessionViewModel(
                 _toast.tryEmit("Akses ${staff.jabatan} dicabut dari ${staff.email}.")
                 onDone()
             }.onFailure { err ->
-                _toast.tryEmit(friendlyErrorMessage(err, "Gagal mencabut akses petugas."))
+                _toast.tryEmit(friendlyErrorMessage(err, "Gagal mencabut akses Ketua RT/RW."))
             }
         }
     }
@@ -642,7 +642,7 @@ class MainSessionViewModel(
         onDone: () -> Unit = {},
     ) {
         if (targets.isEmpty()) {
-            _toast.tryEmit("Tidak ada akun petugas yang cocok dengan pilihan ini.")
+            _toast.tryEmit("Tidak ada akun Ketua RT/RW yang cocok dengan pilihan ini.")
             return
         }
         viewModelScope.launch {
@@ -673,7 +673,7 @@ class MainSessionViewModel(
                 _toast.tryEmit("Akses ${official.jabatan} direset & sandi baru siap digunakan.")
                 onDone()
             }.onFailure { err ->
-                _toast.tryEmit(friendlyErrorMessage(err, "Gagal mereset akses & sandi petugas."))
+                _toast.tryEmit(friendlyErrorMessage(err, "Gagal mereset akses & sandi Ketua RT/RW."))
             }
         }
     }
@@ -697,7 +697,7 @@ class MainSessionViewModel(
                 _toast.tryEmit("Akses ${staff.jabatan} berhasil diaktifkan!")
                 onSuccess(staff)
             }.onFailure { err ->
-                onError(friendlyErrorMessage(err, "Gagal mengaktifkan akses petugas."))
+                onError(friendlyErrorMessage(err, "Gagal mengaktifkan akses Ketua RT/RW."))
             }
         }
     }
