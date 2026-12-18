@@ -45,16 +45,29 @@ class ExampleUnitTest {
     @Test
     fun formatKtpAddress_mergesSeparatedFieldsCleanly() {
         val merged = AppConstants.formatKtpAddress(
+            dusun = "Dusun Babaran",
+            rt = "016",
+            rw = "22",
+            desaKelurahan = "Desa Madura",
+            kecamatan = "Kecamatan Muludan",
+            kabKota = "Kabupaten Ciamis",
+        )
+        assertEquals(
+            "Dusun Babaran RT 016 RW 22\nDesa Madura, Kecamatan Muludan Kabupaten Ciamis",
+            merged,
+        )
+
+        val prefixedRtRw = AppConstants.formatKtpAddress(
             dusun = "Lingkungan Cimenyan I",
-            rt = "001",
-            rw = "002",
+            rt = "RT 001",
+            rw = "RW 002",
             desaKelurahan = "Kelurahan Mekarsari",
             kecamatan = "Kecamatan Banjar",
             kabKota = "Kota Banjar",
         )
         assertEquals(
-            "Lingkungan Cimenyan I RT 001 / RW 002, Kelurahan Mekarsari, Kecamatan Banjar, Kota Banjar",
-            merged,
+            "Lingkungan Cimenyan I RT 001 RW 002\nKelurahan Mekarsari, Kecamatan Banjar Kota Banjar",
+            prefixedRtRw,
         )
 
         val empty = AppConstants.formatKtpAddress("", "", "", "", "", "")

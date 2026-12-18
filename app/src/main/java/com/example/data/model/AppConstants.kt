@@ -443,20 +443,26 @@ object AppConstants {
         kabKota: String,
     ): String {
         val d = dusun.trim()
-        val r1 = rt.trim()
-        val r2 = rw.trim()
-        val rtRw = when {
-            r1.isNotBlank() && r2.isNotBlank() -> "RT $r1 / RW $r2"
-            r1.isNotBlank() -> "RT $r1"
-            r2.isNotBlank() -> "RW $r2"
-            else -> ""
+        val r1 = rt.trim().let {
+            when {
+                it.isBlank() -> ""
+                it.startsWith("RT", ignoreCase = true) -> it
+                else -> "RT $it"
+            }
         }
-        val line1 = listOf(d, rtRw).filter { it.isNotBlank() }.joinToString(" ")
-        val tail = listOf(
-            desaKelurahan.trim(),
-            kecamatan.trim(),
-            kabKota.trim(),
-        ).filter { it.isNotBlank() }
-        return (listOf(line1).filter { it.isNotBlank() } + tail).joinToString(", ")
+        val r2 = rw.trim().let {
+            when {
+                it.isBlank() -> ""
+                it.startsWith("RW", ignoreCase = true) -> it
+                else -> "RW $it"
+            }
+        }
+        val line1 = listOf(d, r1, r2).filter { it.isNotBlank() }.joinToString(" ")
+        val desa = desaKelurahan.trim()
+        val kec = kecamatan.trim()
+        val kab = kabKota.trim()
+        val kecKab = listOf(kec, kab).filter { it.isNotBlank() }.joinToString(" ")
+        val line2 = listOf(desa, kecKab).filter { it.isNotBlank() }.joinToString(", ")
+        return listOf(line1, line2).filter { it.isNotBlank() }.joinToString("\n")
     }
 }

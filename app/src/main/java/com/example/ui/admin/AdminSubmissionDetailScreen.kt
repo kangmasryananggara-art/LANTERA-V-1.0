@@ -699,11 +699,14 @@ fun AdminSubmissionDetailScreen(
                                         )
                                     }
                                     else -> {
+                                        val isMultiline = key == "alamat_ktp"
                                         OutlinedTextField(
                                             value = editFormFields[key].orEmpty(),
                                             onValueChange = { editFormFields[key] = it },
                                             label = { Text(fieldLabel) },
-                                            singleLine = true,
+                                            singleLine = !isMultiline,
+                                            minLines = if (isMultiline) 2 else 1,
+                                            maxLines = if (isMultiline) 4 else 1,
                                             shape = RoundedCornerShape(12.dp),
                                             modifier = Modifier.fillMaxWidth(),
                                         )

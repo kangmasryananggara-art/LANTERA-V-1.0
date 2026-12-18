@@ -398,7 +398,7 @@ fun KtpAddressSection(
                     KtpAddressCompactField(
                         label = "Dusun/Lingkungan",
                         value = dusun,
-                        placeholder = "Cimenyan I",
+                        placeholder = "Dusun Babaran",
                         imeAction = ImeAction.Next,
                         onValueChange = onDusunChange,
                         modifier = Modifier.weight(1.7f),
@@ -407,7 +407,7 @@ fun KtpAddressSection(
                     KtpAddressCompactField(
                         label = "RT",
                         value = rt,
-                        placeholder = "001",
+                        placeholder = "016",
                         keyboardType = KeyboardType.Number,
                         imeAction = ImeAction.Next,
                         onValueChange = { onRtChange(it.take(5)) },
@@ -417,7 +417,7 @@ fun KtpAddressSection(
                     KtpAddressCompactField(
                         label = "RW",
                         value = rw,
-                        placeholder = "002",
+                        placeholder = "22",
                         keyboardType = KeyboardType.Number,
                         imeAction = ImeAction.Next,
                         onValueChange = { onRwChange(it.take(5)) },
@@ -433,7 +433,7 @@ fun KtpAddressSection(
                     KtpAddressCompactField(
                         label = "Desa/Kelurahan",
                         value = desaKelurahan,
-                        placeholder = "Mekarsari",
+                        placeholder = "Desa Madura",
                         imeAction = ImeAction.Next,
                         onValueChange = onDesaKelurahanChange,
                         modifier = Modifier.weight(1.05f),
@@ -442,7 +442,7 @@ fun KtpAddressSection(
                     KtpAddressCompactField(
                         label = "Kecamatan",
                         value = kecamatan,
-                        placeholder = "Banjar",
+                        placeholder = "Kec. Muludan",
                         imeAction = ImeAction.Next,
                         onValueChange = onKecamatanChange,
                         modifier = Modifier.weight(0.9f),
@@ -451,7 +451,7 @@ fun KtpAddressSection(
                     KtpAddressCompactField(
                         label = "Kabupaten/Kota",
                         value = kabKota,
-                        placeholder = "Kota Banjar",
+                        placeholder = "Kab. Ciamis",
                         imeAction = ImeAction.Done,
                         onValueChange = onKabKotaChange,
                         modifier = Modifier.weight(1.05f),

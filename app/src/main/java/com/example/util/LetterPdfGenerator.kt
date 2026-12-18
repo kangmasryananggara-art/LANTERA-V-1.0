@@ -415,9 +415,11 @@ object LetterPdfGenerator {
             }
         }
 
+        val defaultTwoLineKtp = if (streetLine.isBlank()) AppConstants.ADDRESS_SUFFIX else "$streetLine\n${AppConstants.ADDRESS_SUFFIX}"
+
         when (sub.serviceCode) {
             "F.11" -> {
-                val alamatKtp = sub.field("alamat_ktp").ifBlank { fullAddress }
+                val alamatKtp = sub.field("alamat_ktp").ifBlank { defaultTwoLineKtp }
                 drawKeyValueRows(
                     listOf(
                         "Nama" to sub.applicantName,
@@ -442,6 +444,12 @@ object LetterPdfGenerator {
 
             "F.13" -> {
                 val subtype = sub.domicileSubtype.ifBlank { "Lembaga" }
+                val alamatKtpF13 = sub.field("alamat_ktp")
+                val ktpRowIfPresent = if (alamatKtpF13.isNotBlank()) {
+                    listOf("Alamat KTP" to alamatKtpF13)
+                } else {
+                    emptyList()
+                }
                 when {
                     subtype.equals("Sekolah", true) -> {
                         val namaSekolah = sub.field("nama_instansi").ifBlank { sub.applicantName }
@@ -450,7 +458,7 @@ object LetterPdfGenerator {
                                 "Nama Sekolah" to namaSekolah,
                                 "Kepala Sekolah" to sub.field("pimpinan"),
                                 "NPSN" to sub.field("npsn"),
-                            ) + addressRows("Alamat")
+                            ) + ktpRowIfPresent + addressRows("Alamat")
                         )
                         y += 10f
                         y = drawWrapped(
@@ -469,6 +477,7 @@ object LetterPdfGenerator {
                             add("Pimpinan / Direktur" to sub.field("pimpinan"))
                             add("Bidang Usaha" to sub.field("bidang_usaha"))
                             if (legalitas.isNotBlank()) add("No. Akta / NIB" to legalitas)
+                            addAll(ktpRowIfPresent)
                             addAll(addressRows("Alamat"))
                         }
                         drawKeyValueRows(rows, boldKeys = setOf("Bidang Usaha"))
@@ -489,7 +498,7 @@ object LetterPdfGenerator {
                                 "Ketua" to sub.field("pimpinan"),
                                 "Sekretaris" to sub.field("sekretaris"),
                                 "Bendahara" to sub.field("bendahara"),
-                            ) + addressRows("Alamat")
+                            ) + ktpRowIfPresent + addressRows("Alamat")
                         )
                         y += 10f
                         y = drawWrapped(
@@ -668,7 +677,7 @@ object LetterPdfGenerator {
                     listOf(
                         "Nama" to sub.applicantName,
                         "NIK" to sub.nik,
-                        "Alamat KTP" to sub.field("alamat_ktp").ifBlank { fullAddress },
+                        "Alamat KTP" to sub.field("alamat_ktp").ifBlank { defaultTwoLineKtp },
                     )
                 )
                 y += 8f
